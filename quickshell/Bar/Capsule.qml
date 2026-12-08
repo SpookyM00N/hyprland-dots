@@ -1,11 +1,12 @@
 import QtQuick
+import ".."
 
 Rectangle {
 	default property alias content: row.data
 	implicitWidth: row.implicitWidth + 20
 	width: implicitWidth
-	height: 28
-	radius: Theme.radius
+	height: Theme.barHeight - 10
+	radius: height / 4
 	color: Theme.capsule
 
 	Row {

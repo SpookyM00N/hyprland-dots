@@ -1,4 +1,6 @@
 singleton Theme 1.0 Theme.qml
 Bar 1.0 Bar.qml
-Capsule 1.0 Capsule.qml
-TrayMenu 1.0 TrayMenu.qml
+Capsule 1.0 Bar/Capsule.qml
+TrayMenu 1.0 Bar/TrayMenu.qml
+NetSpeed 1.0 Bar/NetSpeed.qml
+Audio 1.0 Bar/Audio.qml

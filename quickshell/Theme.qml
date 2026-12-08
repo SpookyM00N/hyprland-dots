@@ -9,7 +9,8 @@ QtObject {
     readonly property color capsule: "#313244"
     readonly property int barHeight: 40
     readonly property int radius: 4
-    readonly property string font: "JetBrainsMono Nerd Font Propo Bold"
+    readonly property string font: "CaskaydiaCove Nerd Font Propo ExtraBold"
     readonly property int fontSize: 13
+    readonly property int symbolSize: 16
     readonly property int gap: 8
 }
