@@ -9,6 +9,9 @@ PanelWindow {
 	id: bar
 	WlrLayershell.namespace: "quickshell:bar"
 
+	// notification button click signal;
+	signal notificationsClicked()
+
 	anchors {
 		top: true
 		left: true
@@ -173,7 +176,7 @@ PanelWindow {
 						anchors.centerIn: parent
 						width: 18
 						height: 18
-						sourceSize: Qt.size(18, 18)
+						sourceSize: Qt.size(24, 24)
 						fillMode: Image.PreserveAspectFit
 						source: Quickshell.iconPath(modelData.appId, "application-x-executable")
 					}
@@ -213,20 +216,22 @@ PanelWindow {
 		anchors.rightMargin: 10
 		spacing: 16
 
-		Capsule {
+		Row {
+			spacing: 6
+
 			Repeater {
 				model: SystemTray.items.values
 
 				delegate: Item {
 					required property var modelData
-					width: 18
-					height: 18
+					width: 24
+					height: 24
 
 					Image {
 						anchors.centerIn: parent
-						width: 18
-						height: 18
-						sourceSize: Qt.size(20,20)
+						width: 24
+						height: 24
+						sourceSize: Qt.size(24,24)
 						fillMode: Image.PreserveAspectFit
 						source: modelData.icon
 					}
@@ -235,7 +240,7 @@ PanelWindow {
 						anchors.fill: parent
 						acceptedButtons: Qt.LeftButton | Qt.RightButton
 						onClicked: (mouse) => {
-							if (mouse.button === Qt.LeftButton) {
+							if (mouse.button === Qt.LeftButton && !modelData.onlyMenu) {
 								modelData.activate();
 							} else if (modelData.hasMenu) {
 								const p = mapToItem(null, width / 2 , 0);
@@ -249,9 +254,10 @@ PanelWindow {
 			}
 		}
 
+
 		Capsule {
 			Row {
-				spacing: 3
+				spacing: 2
 				visible: netSpeed.iface !== ""
 
 				Text {
@@ -324,6 +330,7 @@ PanelWindow {
 
 						// Input: scroll to change microphone volume by 5%
 						Item {
+							visible: audio.sourceEnabled
 							width: sourceText.implicitWidth
 							height: sourceText.implicitHeight
 
@@ -345,6 +352,23 @@ PanelWindow {
 							}
 						}
 					}
+				}
+			}
+
+			Item {
+				width: notifWidget.implicitWidth
+				height: notifWidget.implicitHeight
+				Text {
+					id: notifWidget
+					text: "\uF0F3"
+					color: Theme.text
+					font.family: Theme.font
+					font.pixelSize: Theme.symbolSize
+				}
+
+				MouseArea {
+					anchors.fill: parent
+					onClicked: bar.notificationsClicked()
 				}
 			}
 		}

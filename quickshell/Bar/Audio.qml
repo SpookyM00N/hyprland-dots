@@ -1,35 +1,62 @@
 import QtQuick
 import Quickshell.Services.Pipewire
-import ".."
-// Data-only service: default output (sink) and input (source) through PipeWire,
-// which also serves PulseAudio clients via pipewire-pulse.
+
 Item {
 	id: root
 
-	readonly property var sink: Pipewire.defaultAudioSink
-	readonly property var source: Pipewire.defaultAudioSource
+	width: 0
+	height: 0
 
-	// Volumes are linear 0..1; muted is a bool
-	readonly property real sinkVolume: (root.sink && root.sink.audio) ? root.sink.audio.volume : 0
-	readonly property bool sinkMuted: (root.sink && root.sink.audio) ? root.sink.audio.muted : false
-	readonly property real sourceVolume: (root.source && root.source.audio) ? root.source.audio.volume : 0
-	readonly property bool sourceMuted: (root.source && root.source.audio) ? root.source.audio.muted : false
+	readonly property PwNode defaultSink: Pipewire.defaultAudioSink
 
-	// Binds the default nodes so their audio properties are live
-	PwObjectTracker {
-		objects: [root.sink, root.source].filter(n => n !== null)
+	// The sink a playback stream is linked to, so the widget controls what you
+	// actually hear. Falls back to the default sink when nothing is playing.
+	readonly property PwNode sink: findActiveSink()
+	readonly property PwNode source: Pipewire.defaultAudioSource
+
+	function findActiveSink() {
+		for (const link of Pipewire.links.values) {
+			const from = link.source;
+			const to = link.target;
+			if (from && from.isStream && !from.isSink && to && to.isSink) return to;
+		}
+		return root.defaultSink;
 	}
 
-	function adjust(node, delta) {
-		if (!node || !node.audio) return;
-		node.audio.volume = Math.max(0, Math.min(1, node.audio.volume + delta));
+	// PipeWire only exposes volume and mute for tracked objects, so track the
+	// sinks, the source and the links used to find the active sink.
+	PwObjectTracker {
+		objects: [root.sink, root.source].concat(Pipewire.links.values).filter(o => o)
+	}
+
+	readonly property real sinkVolume: root.sink?.audio?.volume ?? 0
+	readonly property bool sinkMuted: root.sink?.audio?.muted ?? true
+
+	readonly property real sourceVolume: root.source?.audio?.volume ?? 0
+	readonly property bool sourceMuted: root.source?.audio?.muted ?? true
+
+	// The input is enabled when a source exists and is not muted
+	readonly property bool sourceEnabled: root.source?.audio ? !root.source.audio.muted : false
+
+	function clamp(v) {
+		return Math.max(0, Math.min(1, v));
 	}
 
 	function adjustSink(delta) {
-		adjust(root.sink, delta);
+		if (!root.sink?.audio) return;
+		root.sink.audio.volume = clamp(root.sink.audio.volume + delta);
 	}
 
 	function adjustSource(delta) {
-		adjust(root.source, delta);
+		if (!root.source?.audio) return;
+		root.source.audio.volume = clamp(root.source.audio.volume + delta);
+	}
+
+	function toggleSinkMute() {
+		if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted;
+	}
+
+	function toggleSourceMute() {
+		if (root.source?.audio) root.source.audio.muted = !root.source.audio.muted;
 	}
 }
