@@ -4,3 +4,5 @@ Capsule 1.0 Bar/Capsule.qml
 TrayMenu 1.0 Bar/TrayMenu.qml
 NetSpeed 1.0 Bar/NetSpeed.qml
 Audio 1.0 Bar/Audio.qml
+
+PanelSection 1.0 PanelSection.qml

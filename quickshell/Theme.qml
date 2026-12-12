@@ -3,7 +3,7 @@ import QtQuick
 
 QtObject {
     readonly property color base: "#1e1e2e"
-    readonly property color surface: "#313244"
+    readonly property color mantle: "#181825"
     readonly property color text: "#cdd6f4"
     readonly property color accent: "#aca3c9"
     readonly property color capsule: "#313244"

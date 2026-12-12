@@ -11,6 +11,7 @@ PanelWindow {
 
 	// notification button click signal;
 	signal notificationsClicked()
+	property var notifications: null
 
 	anchors {
 		top: true
@@ -205,6 +206,7 @@ PanelWindow {
 				color: Theme.text
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
+				renderType: Text.NativeRendering
 			}
 		}
 	}
@@ -256,114 +258,138 @@ PanelWindow {
 
 
 		Capsule {
-			Row {
-				spacing: 2
-				visible: netSpeed.iface !== ""
+			RowLayout {
+				spacing: 6
 
-				Text {
-					text: "\uF063" + bar.formatRate(netSpeed.downBps)
-					color: "#99ffdd"
-					font.family: Theme.font
-					font.pixelSize: Theme.fontSize
+				Row {
+					Layout.alignment: Qt.AlignVCenter
+					spacing: 2
+					visible: netSpeed.iface !== ""
+
+					Text {
+						text: "\uF063" + bar.formatRate(netSpeed.downBps)
+						color: "#99ffdd"
+						font.family: Theme.font
+						font.pixelSize: Theme.fontSize
+					}
+
+					Text {
+						text: "\uF062" + bar.formatRate(netSpeed.upBps)
+						color: "#ffcc66"
+						font.family: Theme.font
+						font.pixelSize: Theme.fontSize
+					}
 				}
 
 				Text {
-					text: "\uF062" + bar.formatRate(netSpeed.upBps)
-					color: "#ffcc66"
+					Layout.alignment: Qt.AlignVCenter
+					visible: netSpeed.iface === ""
+					text: "\udb82\udd2e"
+					color: Theme.text
 					font.family: Theme.font
-					font.pixelSize: Theme.fontSize
-				}
-			}
-
-			Text {
-				visible: netSpeed.iface === ""
-				text: "\udb82\udd2e"
-				color: Theme.text
-				font.family: Theme.font
-				font.pixelSize: Theme.symbolSize
-			}
-
-			// Wrapper for the nested audio capsule; sized explicitly so the Row lays it out
-			Item {
-				width: audioCapsule.width
-				height: audioCapsule.height
-
-				// Click anywhere on the capsule opens the placeholder (pavucontrol-qt).
-				// It sits beneath the scroll areas, so wheel events still reach them.
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: Quickshell.execDetached(["pavucontrol-qt"])
+					font.pixelSize: Theme.symbolSize
+					renderType: Text.NativeRendering
 				}
 
-				Capsule {
-					id: audioCapsule
-					height: Theme.barHeight - 20
-					color: Theme.accent
-					radius: 10
+				// Wrapper for the nested audio capsule; sized explicitly so the Row lays it out
+				Item {
+					Layout.alignment: Qt.AlignVCenter
+					implicitWidth: audioCapsule.width
+					implicitHeight: audioCapsule.height
 
-					Row {
-						spacing: 6
+					// Click anywhere on the capsule opens the placeholder (pavucontrol-qt).
+					// It sits beneath the scroll areas, so wheel events still reach them.
+					MouseArea {
+						anchors.fill: parent
+						cursorShape: Qt.PointingHandCursor
+						onClicked: Quickshell.execDetached(["pavucontrol-qt"])
+					}
 
-						// Output: scroll to change volume by 5%
-						Item {
-							width: sinkText.implicitWidth
-							height: sinkText.implicitHeight
+					Capsule {
+						id: audioCapsule
+						height: Theme.barHeight - 20
+						color: Theme.accent
+						radius: 10
 
-							Text {
-								id: sinkText
-								text: (audio.sinkMuted ? "\udb81\udd81" : "\udb81\udd7e") + Math.round(audio.sinkVolume * 100)
-								color: Theme.base
-								font.family: Theme.font
-								font.pixelSize: Theme.fontSize
-							}
+						Row {
+							spacing: 6
 
-							MouseArea {
-								anchors.fill: parent
-								onWheel: (wheel) => {
-									if (wheel.angleDelta.y > 0) audio.adjustSink(0.05);
-									else if (wheel.angleDelta.y < 0) audio.adjustSink(-0.05);
+							// Output: scroll to change volume by 5%
+							Item {
+								width: sinkText.implicitWidth
+								height: sinkText.implicitHeight
+
+								Text {
+									id: sinkText
+									text: (audio.sinkMuted ? "\udb81\udd81" : "\udb81\udd7e") + Math.round(audio.sinkVolume * 100)
+									color: Theme.base
+									font.family: Theme.font
+									font.pixelSize: Theme.fontSize
 								}
-								onClicked: Quickshell.execDetached(["pavucontrol-qt"])
-							}
-						}
 
-						// Input: scroll to change microphone volume by 5%
-						Item {
-							visible: audio.sourceEnabled
-							width: sourceText.implicitWidth
-							height: sourceText.implicitHeight
-
-							Text {
-								id: sourceText
-								text: (audio.sourceMuted ? "\udb80\udf6d" : "\udb80\udf6c") + Math.round(audio.sourceVolume * 100)
-								color: Theme.base
-								font.family: Theme.font
-								font.pixelSize: Theme.fontSize
-							}
-
-							MouseArea {
-								anchors.fill: parent
-								onWheel: (wheel) => {
-									if (wheel.angleDelta.y > 0) audio.adjustSource(0.05);
-									else if (wheel.angleDelta.y < 0) audio.adjustSource(-0.05);
+								MouseArea {
+									anchors.fill: parent
+									onWheel: (wheel) => {
+										if (wheel.angleDelta.y > 0) audio.adjustSink(0.05);
+										else if (wheel.angleDelta.y < 0) audio.adjustSink(-0.05);
+									}
+									onClicked: Quickshell.execDetached(["pavucontrol-qt"])
 								}
-								onClicked: Quickshell.execDetached(["pavucontrol-qt"])
+							}
+
+							// Input: scroll to change microphone volume by 5%
+							Item {
+								visible: audio.sourceEnabled
+								width: sourceText.implicitWidth
+								height: sourceText.implicitHeight
+
+								Text {
+									id: sourceText
+									text: (audio.sourceMuted ? "\udb80\udf6d" : "\udb80\udf6c") + Math.round(audio.sourceVolume * 100)
+									color: Theme.base
+									font.family: Theme.font
+									font.pixelSize: Theme.fontSize
+								}
+
+								MouseArea {
+									anchors.fill: parent
+									onWheel: (wheel) => {
+										if (wheel.angleDelta.y > 0) audio.adjustSource(0.05);
+										else if (wheel.angleDelta.y < 0) audio.adjustSource(-0.05);
+									}
+									onClicked: Quickshell.execDetached(["pavucontrol-qt"])
+								}
 							}
 						}
 					}
 				}
 			}
-
+			// Notifications button: bell, bell-slash when muted, with a dot when
+			// notifications are waiting in the panel
 			Item {
-				width: notifWidget.implicitWidth
-				height: notifWidget.implicitHeight
+				Layout.alignment: Qt.AlignVCenter
+				implicitWidth: notifWidget.implicitWidth
+				implicitHeight: notifWidget.implicitHeight
+
 				Text {
 					id: notifWidget
-					text: "\uF0F3"
+					text: bar.notifications?.silent ? "\uF1F6" : "\uF0F3"
 					color: Theme.text
+					opacity: bar.notifications?.silent ? 0.6 : 1
 					font.family: Theme.font
 					font.pixelSize: Theme.symbolSize
+					renderType: Text.NativeRendering
+				}
+
+				// Dot: shown while the panel holds notifications
+				Rectangle {
+					visible: (bar.notifications?.expired.length ?? 0) > 0
+					x: notifWidget.width - width
+					y: 0
+					width: 7
+					height: 7
+					radius: width / 2
+					color: "red"
 				}
 
 				MouseArea {

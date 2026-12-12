@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Services.Notifications
 
 // Receives notifications, keeps the live ones tracked for popups, and holds the
@@ -8,7 +9,17 @@ Item {
 	width: 0
 	height: 0
 
-	// Emitted for each new notification
+	// Mute button: when true, no popups are shown
+	property bool silent: false
+
+	// Panel open: when true, no popups are shown
+	property bool popupsSuppressed: false
+
+	// True when popups should not show, for either reason.
+	// Popups listen to this to end themselves when it turns on.
+	readonly property bool suppressPopups: silent || popupsSuppressed
+
+	// Emitted for each new notification that should show a popup
 	signal received(var notification)
 
 	// Live notifications still tracked by the server
@@ -17,7 +28,11 @@ Item {
 	// Panel list, newest first. Plain copies of the fields; nothing is saved to disk.
 	property var expired: []
 
-	// Live notifications for entries in the list, keyed by entry key
+	// The panel list grouped by app, newest group first
+	readonly property var groups: groupEntries(expired)
+
+	// Live notifications for entries in the list, keyed by entry key.
+	// Reassigned on every change so bindings that call isLive() update.
 	property var live: ({})
 
 	// The most entries kept; the oldest are dropped beyond this
@@ -63,6 +78,7 @@ Item {
 
 		if (!closedByApp) {
 			live[key] = n;
+			live = Object.assign({}, live);
 			watcherComponent.createObject(root, { target: n, key: key, owner: root });
 		}
 
@@ -71,9 +87,48 @@ Item {
 		expired = next.slice(0, cap);
 	}
 
+	// Groups entries by app name, keeping the newest-first order inside each group.
+	// Entries with no app name each get a group of their own.
+	// Groups are sorted by their newest entry, newest first.
+	function groupEntries(list) {
+		const byKey = {};
+		const order = [];
+		for (const e of list) {
+			const app = e.appName.trim();
+			const key = app !== "" ? "app:" + app : "anon:" + e.key;
+			if (!byKey[key]) {
+				byKey[key] = { key: key, appName: app, entries: [] };
+				order.push(key);
+			}
+			byKey[key].entries.push(e);
+		}
+		return order
+			.map(k => byKey[k])
+			.sort((a, b) => b.entries[0].timestamp - a.entries[0].timestamp);
+	}
+
+	// Picks an entry's icon: the notification's image first (for example a website
+	// logo), then the app icon, then a generic icon. Works on live notifications and
+	// saved records alike, since both have these fields.
+	function iconSourceOf(n) {
+		if (n.image) return n.image;
+		if (n.appIcon && n.appIcon.startsWith("/")) return "file://" + n.appIcon;
+		if (n.appIcon) {
+			const path = Quickshell.iconPath(n.appIcon, true);
+			if (path) return path;
+		}
+		return Quickshell.iconPath("dialog-information", true);
+	}
+
 	// Called when a kept notification's app closes it
 	function liveClosed(key) {
 		delete live[key];
+		live = Object.assign({}, live);
+	}
+
+	// True while an entry's live notification still exists, so its actions can be used
+	function isLive(key) {
+		return !!live[key];
 	}
 
 	// Invokes one of an entry's actions, if its live notification still exists
@@ -90,6 +145,7 @@ Item {
 		const l = live[key];
 		if (l) l.dismiss();
 		delete live[key];
+		live = Object.assign({}, live);
 		expired = expired.filter(r => r.key !== key);
 	}
 
@@ -111,7 +167,9 @@ Item {
 
 		onNotification: (notification) => {
 			notification.tracked = true;
-			root.received(notification);
+			// Suppressed (muted, or panel open): straight to the panel list, no popup
+			if (root.suppressPopups) root.addExpired(notification, false);
+			else root.received(notification);
 		}
 	}
 }

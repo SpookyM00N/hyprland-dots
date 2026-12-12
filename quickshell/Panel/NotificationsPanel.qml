@@ -1,18 +1,20 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import ".."
 
+// The notifications panel. Draws its three sections: profile, tools and notifications.
+// Each section lives in its own file in this folder.
 PanelWindow {
 	id: panel
 
 	property bool open: false
-	readonly property int panelHeight: 300
+	required property var notifications
+	readonly property int panelHeight: (screen ? screen.height : 1080) - Theme.barHeight - 5 * Theme.barHeight
 	property real slideY: -panelHeight
-
-	//True while panel is shown and is sliding up.
 	property bool shown: false
 
-	anchors  {
+	anchors {
 		top: true
 		right: true
 	}
@@ -30,30 +32,48 @@ PanelWindow {
 
 	onOpenChanged: {
 		if (open) {
-			slideY = -Theme.gap;
 			shown = true;
 			slideOut.stop();
 			slideIn.start();
-		}
-		else {
+		} else {
 			slideIn.stop();
 			slideOut.start();
 		}
 	}
 
 	Item {
-		anchors.fill: parent
-		clip: true
+		id: body
+		x: 0
+		y: panel.slideY
+		width: panel.implicitWidth
+		height: panel.panelHeight
 
 		Rectangle {
-			x: 0
-			y: panel.slideY
-			width: panel.implicitWidth
-			height: panel.panelHeight
+			anchors.fill: parent
 			radius: Theme.radius + 4
 			color: Theme.base
 			border.color: Theme.accent
 			border.width: 1
+		}
+
+		ColumnLayout {
+			anchors.fill: parent
+			anchors.margins: 10
+			spacing: 8
+
+			ProfileSection {
+				Layout.fillWidth: true
+			}
+
+			ToolsSection {
+				Layout.fillWidth: true
+			}
+
+			NotificationsSection {
+				notifications: panel.notifications
+				Layout.fillWidth: true
+				Layout.fillHeight: true
+			}
 		}
 	}
 
@@ -61,8 +81,9 @@ PanelWindow {
 		id: slideIn
 		target: panel
 		property: "slideY"
+		from: -panel.panelHeight
 		to: 0
-		duration: 220
+		duration: 380
 		easing.type: Easing.OutCubic
 	}
 

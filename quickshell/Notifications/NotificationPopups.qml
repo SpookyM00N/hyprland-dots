@@ -122,8 +122,17 @@ PanelWindow {
 					height: implicitHeight
 					radius: Theme.radius + 4
 					color: Theme.base
-					border.color: Theme.surface
+					border.color: Theme.capsule
 					border.width: 1
+
+					// Suppression turned on (the panel opened): end this popup now.
+					// It goes to the panel list through the normal expiry path.
+					Connections {
+						target: popups.service
+						function onSuppressPopupsChanged() {
+							if (popups.service.popupsSuppressed && !slideOut.running) card.expire();
+						}
+					}
 
 					// Slides in from the right edge when created
 					transform: Translate {
