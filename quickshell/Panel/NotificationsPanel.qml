@@ -10,6 +10,7 @@ PanelWindow {
 
 	property bool open: false
 	required property var notifications
+	required property var idle
 	readonly property int panelHeight: (screen ? screen.height : 1080) - Theme.barHeight - 5 * Theme.barHeight
 	property real slideY: -panelHeight
 	property bool shown: false
@@ -66,6 +67,8 @@ PanelWindow {
 			}
 
 			ToolsSection {
+				idle: panel.idle
+				onHideRequested: panel.open = false
 				Layout.fillWidth: true
 			}
 
@@ -92,7 +95,7 @@ PanelWindow {
 		target: panel
 		property: "slideY"
 		to: -panel.implicitHeight
-		duration: 380
+		duration: 300
 		easing.type: Easing.InCubic
 		onFinished: panel.shown = false
 	}

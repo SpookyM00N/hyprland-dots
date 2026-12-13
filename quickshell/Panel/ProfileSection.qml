@@ -91,6 +91,7 @@ Rectangle {
 					font.bold: true
 					elide: Text.ElideRight
 					textFormat: Text.PlainText
+					renderType: Text.NativeRendering		
 				}
 
 				Text {
@@ -102,6 +103,7 @@ Rectangle {
 					font.pixelSize: Theme.fontSize - 2
 					elide: Text.ElideRight
 					textFormat: Text.PlainText
+					renderType: Text.NativeRendering
 				}
 			}
 		}

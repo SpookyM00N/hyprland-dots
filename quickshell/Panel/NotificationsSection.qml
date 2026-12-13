@@ -21,8 +21,6 @@ PanelSection {
 
 	radius: Theme.radius * 4
 	fillsHeight: true
-	border.width: 0.5
-	border.color: Theme.capsule
 
 	// Expands a collapsed group, or collapses an expanded one
 	function toggleGroup(key) {

@@ -5,6 +5,7 @@ import QtQuick
 import "Bar"
 import "Notifications"
 import "Panel"
+import "Panel/Tools"
 
 ShellRoot {
 	Bar {
@@ -25,13 +26,28 @@ ShellRoot {
 	NotificationsPanel {
 		id: panel
 		notifications: notifications
+		idle: idle
 	}
 
-	// A click outside the panel and the bar closes the panel.
-	// The bar is in the list, so clicking the bell still toggles normally.
 	HyprlandFocusGrab {
 		windows: [panel, bar]
 		active: panel.open
 		onCleared: panel.open = false
+	}
+
+	PanelWindow{
+		id: idleAnchor
+		anchors {
+			bottom: true
+			left: true
+		}
+		implicitWidth: 1
+		implicitHeight: 1
+		color: "red"
+	}
+
+	IdleInhibit {
+		id: idle
+		window: idleAnchor
 	}
 }
