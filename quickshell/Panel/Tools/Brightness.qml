@@ -4,9 +4,11 @@ import Quickshell.Io
 
 // Screen brightness, from 0 to 1. The backend is found once at startup:
 // brightnessctl for laptop backlights, or ddcutil for external monitors.
-// Changes are applied once the value settles, and saved so that the
-// brightness is restored on the next start. If nothing was saved yet,
-// the current hardware brightness is read instead of a fixed default.
+// The ddcutil displays are also found once, so changes do not wait for detection.
+// While the value changes, the hardware is updated at most every 150 ms, so dragging
+// a slider moves the screen live. The final value is saved once it settles, and restored
+// on the next start. If nothing was saved yet, the current hardware brightness is read
+// instead of a fixed default.
 Item {
 	id: root
 	width: 0
@@ -18,18 +20,34 @@ Item {
 	// "backlight", "ddc" or "none", found at startup
 	property string backend: ""
 
+	// ddcutil display numbers, found once at startup
+	property var displays: []
+	property bool displaysLoaded: false
+
 	// Set once the saved value has been read, so the default is never applied or saved over it
 	property bool restored: false
 
 	// True when a saved value was found at startup
 	property bool hasSaved: false
 
+	// True once the first step (apply or read) has started
+	property bool started: false
+
+	// True while a value read from the hardware is being stored, so it is not sent back or saved
+	property bool syncing: false
+
 	readonly property string savePath: Quickshell.stateDir + "/brightness"
 
 	// Whole percent for the hardware, kept between 1 and 100 so the screen never goes fully dark
-	readonly property int percent: Math.max(1, Math.min(100, Math.round(value * 100)))
+	readonly property int percent: toPercent(value * 100)
 
-	// Applies the value once changes have settled
+	function toPercent(n) {
+		return Math.max(1, Math.min(100, Math.round(n)));
+	}
+
+	// Sends the value to the hardware. This is a throttle, not a debounce: the timer is not
+	// restarted by further changes, so a drag is applied every interval instead of only
+	// once the pointer stops.
 	Timer {
 		id: applyTimer
 		interval: 150
@@ -44,34 +62,36 @@ Item {
 	}
 
 	onValueChanged: {
-		if (!restored) return;
-		applyTimer.restart();
+		if (!restored || syncing) return;
+		if (!applyTimer.running) applyTimer.start();
 		saveTimer.restart();
 	}
 
-	onBackendChanged: {
-		if (restored) begin();
-	}
+	onBackendChanged: maybeStart()
 
-	// Once the backend is known: send the saved value, or read the hardware if nothing was saved
-	function begin() {
+	// Starts once the backend is known, the displays are known (for ddcutil) and the state is restored
+	function maybeStart() {
+		if (started || !restored || backend === "") return;
+		if (backend === "ddc" && !displaysLoaded) return;
+
+		started = true;
 		if (hasSaved) apply();
 		else readHardware();
 	}
 
 	// Reads the current hardware brightness, to start from what the screen is actually doing
 	function readHardware() {
+		let cmd = null;
 		if (backend === "backlight") {
 			// brightnessctl -m prints: device,class,current,percent%,max
-			reader.command = ["sh", "-c", "brightnessctl -m | cut -d, -f4 | tr -d %"];
-		} else if (backend === "ddc") {
+			cmd = ["sh", "-c", "brightnessctl -m | cut -d, -f4 | tr -d %"];
+		} else if (backend === "ddc" && displays.length > 0) {
 			// VCP feature 10 is brightness; in terse output the current value is field 4
-			reader.command = ["sh", "-c",
-				"d=$(ddcutil detect --brief 2>/dev/null | awk '/^Display/{print $2; exit}'); "
-				+ "[ -n \"$d\" ] && ddcutil --display \"$d\" getvcp 10 -t | awk '{print $4}'"];
-		} else {
-			return;
+			cmd = ["sh", "-c", "ddcutil --display " + displays[0] + " getvcp 10 -t | awk '{print $4}'"];
 		}
+		if (cmd === null) return;
+
+		reader.command = cmd;
 		reader.running = true;
 	}
 
@@ -85,14 +105,17 @@ Item {
 			return;
 		}
 
+		let cmd = null;
 		if (backend === "backlight") {
-			applier.command = ["sh", "-c", "brightnessctl -q set " + percent + "%"];
+			cmd = "brightnessctl -q set " + percent + "%";
 		} else {
-			// ddcutil: set VCP feature 10 (brightness) on every detected display
-			applier.command = ["sh", "-c",
-				"for d in $(ddcutil detect --brief 2>/dev/null | awk '/^Display/{print $2}'); do "
-				+ "ddcutil --display \"$d\" --noverify setvcp 10 " + percent + "; done"];
+			// Set VCP feature 10 (brightness) on each display found at startup
+			const cmds = displays.map(d => "ddcutil --display " + d + " --noverify setvcp 10 " + percent);
+			if (cmds.length > 0) cmd = cmds.join("; ");
 		}
+		if (cmd === null) return;
+
+		applier.command = ["sh", "-c", cmd];
 		applier.running = true;
 	}
 
@@ -106,7 +129,24 @@ Item {
 		running: true
 
 		stdout: StdioCollector {
-			onStreamFinished: root.backend = this.text.trim()
+			onStreamFinished: {
+				root.backend = this.text.trim();
+				if (root.backend === "ddc") finder.running = true;
+			}
+		}
+	}
+
+	// Finds the ddcutil display numbers once, so applying a change does not run detection each time
+	Process {
+		id: finder
+		command: ["sh", "-c", "ddcutil detect --brief 2>/dev/null | awk '/^Display/{print $2}'"]
+
+		stdout: StdioCollector {
+			onStreamFinished: {
+				root.displays = this.text.split("\n").map(s => s.trim()).filter(s => s !== "");
+				root.displaysLoaded = true;
+				root.maybeStart();
+			}
 		}
 	}
 
@@ -117,7 +157,10 @@ Item {
 		stdout: StdioCollector {
 			onStreamFinished: {
 				const n = parseInt(this.text);
-				if (!isNaN(n)) root.value = Math.max(1, Math.min(100, n)) / 100;
+				if (isNaN(n)) return;
+				root.syncing = true;
+				root.value = root.toPercent(n) / 100;
+				root.syncing = false;
 			}
 		}
 	}
@@ -141,19 +184,25 @@ Item {
 		path: root.savePath
 		atomicWrites: true
 		blockLoading: true
+		printErrors: false // a missing file is normal on the first start
 	}
 
 	Component.onCompleted: {
 		// Make sure the state directory exists before the first save
 		Quickshell.execDetached(["mkdir", "-p", Quickshell.stateDir]);
 
-		const saved = parseInt(file.text());
+		let saved = NaN;
+		try {
+			saved = parseInt(file.text());
+		} catch (e) {
+			// No saved value yet
+		}
 		if (!isNaN(saved)) {
 			root.hasSaved = true;
-			root.value = Math.max(1, Math.min(100, saved)) / 100;
+			root.value = root.toPercent(saved) / 100;
 		}
 
 		root.restored = true;
-		if (root.backend !== "") root.begin();
+		root.maybeStart();
 	}
 }

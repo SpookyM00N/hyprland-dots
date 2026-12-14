@@ -54,6 +54,8 @@ Item {
 				target: watcher.target
 				function onClosed(reason) {
 					watcher.owner.liveClosed(watcher.key);
+					// Done: without this, one Item per notification piles up for good
+					watcher.destroy();
 				}
 			}
 		}
@@ -83,7 +85,12 @@ Item {
 		}
 
 		const next = [rec].concat(expired);
-		for (const r of next.slice(cap)) delete live[r.key];
+		// Entries pushed out by the cap: dismiss them too, or the server keeps tracking them
+		for (const r of next.slice(cap)) {
+			if (live[r.key]) live[r.key].dismiss();
+			delete live[r.key];
+		}
+		live = Object.assign({}, live);
 		expired = next.slice(0, cap);
 	}
 
@@ -151,7 +158,8 @@ Item {
 
 	// Removes every entry and dismisses every live notification
 	function clear() {
-		for (const key in live) live[key].dismiss();
+		// A snapshot, because dismissing makes liveClosed() rewrite live while this runs
+		for (const key of Object.keys(live)) live[key]?.dismiss();
 		live = ({});
 		expired = [];
 	}

@@ -24,8 +24,9 @@ Rectangle {
 	property string distro: ""
 	property string kernel: ""
 
+	// The kernel's hostname always exists. /etc/hostname is missing on some systems.
 	FileView {
-		path: "/etc/hostname"
+		path: "/proc/sys/kernel/hostname"
 		onLoaded: profile.hostname = text().trim()
 	}
 
@@ -91,7 +92,7 @@ Rectangle {
 					font.bold: true
 					elide: Text.ElideRight
 					textFormat: Text.PlainText
-					renderType: Text.NativeRendering		
+					renderType: Text.NativeRendering
 				}
 
 				Text {

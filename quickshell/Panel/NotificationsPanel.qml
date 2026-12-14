@@ -11,9 +11,33 @@ PanelWindow {
 	property bool open: false
 	required property var notifications
 	required property var idle
-	readonly property int panelHeight: (screen ? screen.height : 1080) - Theme.barHeight - 5 * Theme.barHeight
-	property real slideY: -panelHeight
-	property bool shown: false
+
+	// Space left free below the panel, in bar heights
+	readonly property int bottomReserve: 5 * Theme.barHeight
+	readonly property int panelHeight: (screen ? screen.height : 1080) - Theme.barHeight - bottomReserve
+
+	// How far the panel drifts while it fades. Set to panelHeight for a full slide from the bar.
+	readonly property int slideOffset: 24
+
+	// 0 = hidden, 1 = fully open. It is animated, so opening and closing can interrupt each
+	// other and always continue from wherever the panel currently is, instead of jumping.
+	property real progress: open ? 1 : 0
+
+	Behavior on progress {
+		NumberAnimation {
+			duration: panel.open ? 260 : 180
+			easing.type: panel.open ? Easing.OutCubic : Easing.InCubic
+		}
+	}
+
+	// The window exists while it is open or still animating
+	readonly property bool shown: open || progress > 0
+
+	// Set when the screenshot button was pressed: the screenshot starts once the panel is gone
+	property bool screenshotPending: false
+
+	// Emitted once the close animation has finished
+	signal closeFinished()
 
 	anchors {
 		top: true
@@ -31,23 +55,39 @@ PanelWindow {
 	exclusiveZone: 0
 	visible: shown
 
-	onOpenChanged: {
-		if (open) {
-			shown = true;
-			slideOut.stop();
-			slideIn.start();
-		} else {
-			slideIn.stop();
-			slideOut.start();
+	onProgressChanged: {
+		if (progress === 0 && !open) closeFinished();
+	}
+
+	onCloseFinished: {
+		if (screenshotPending) {
+			screenshotPending = false;
+			// A short wait, so the compositor has dropped the panel before the capture
+			screenshotTimer.start();
 		}
+	}
+
+	Timer {
+		id: screenshotTimer
+		interval: 60
+		onTriggered: Quickshell.execDetached(["hyprshot", "-zm", "region"])
 	}
 
 	Item {
 		id: body
-		x: 0
-		y: panel.slideY
 		width: panel.implicitWidth
 		height: panel.panelHeight
+
+		// Fade, drift down and grow slightly from the top right corner
+		opacity: panel.progress
+		y: (1 - panel.progress) * -panel.slideOffset
+		scale: 0.97 + 0.03 * panel.progress
+		transformOrigin: Item.TopRight
+
+		// Flatten the panel into one texture while it animates, so overlapping parts
+		// fade as one surface instead of showing through each other
+		layer.enabled: panel.progress > 0 && panel.progress < 1
+		layer.smooth: true
 
 		Rectangle {
 			anchors.fill: parent
@@ -68,7 +108,10 @@ PanelWindow {
 
 			ToolsSection {
 				idle: panel.idle
-				onHideRequested: panel.open = false
+				onScreenshotRequested: {
+					panel.screenshotPending = true;
+					panel.open = false;
+				}
 				Layout.fillWidth: true
 			}
 
@@ -78,25 +121,5 @@ PanelWindow {
 				Layout.fillHeight: true
 			}
 		}
-	}
-
-	NumberAnimation {
-		id: slideIn
-		target: panel
-		property: "slideY"
-		from: -panel.panelHeight
-		to: 0
-		duration: 380
-		easing.type: Easing.OutCubic
-	}
-
-	NumberAnimation {
-		id: slideOut
-		target: panel
-		property: "slideY"
-		to: -panel.implicitHeight
-		duration: 300
-		easing.type: Easing.InCubic
-		onFinished: panel.shown = false
 	}
 }

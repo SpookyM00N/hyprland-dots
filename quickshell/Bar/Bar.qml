@@ -205,7 +205,7 @@ PanelWindow {
 				text: Qt.formatDateTime(clock.date, "hh:mm AP")
 				color: Theme.text
 				font.family: Theme.font
-				font.pixelSize: Theme.fontSize
+				font.pixelSize: 15
 				renderType: Text.NativeRendering
 			}
 		}

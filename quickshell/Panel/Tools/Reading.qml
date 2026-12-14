@@ -4,7 +4,8 @@ import Quickshell.Io
 // Reading mode: warms the screen through hyprsunset. The on and off state, and the
 // colour temperature, live here. The button in ToolsSection calls toggle(), and the
 // brightness slider sets the temperature while reading mode is on.
-// If the hyprsunset daemon is not running, turning reading mode on starts it first.
+// If the hyprsunset daemon is not running, turning reading mode on starts it first,
+// detached from the shell so it keeps running if the shell restarts.
 Item {
 	id: root
 	width: 0
@@ -24,8 +25,8 @@ Item {
 	property bool active: false
 
 	// hyprsunset commands. Change these if your hyprsunset version uses different subcommands.
-	readonly property string onCommand: "pgrep -x hyprsunset >/dev/null || (hyprsunset >/dev/null 2>&1 &); "
-		+ "sleep 0.3; hyprctl hyprsunset temperature " + temperature
+	readonly property string onCommand: "pgrep -x hyprsunset >/dev/null || { setsid -f hyprsunset >/dev/null 2>&1; sleep 0.3; }; "
+		+ "hyprctl hyprsunset temperature " + temperature
 	readonly property string offCommand: "hyprctl hyprsunset identity"
 
 	// Sets the temperature from a slider position from 0 to 1
@@ -38,9 +39,11 @@ Item {
 		apply();
 	}
 
-	// Applies the temperature as the slider settles, so dragging does not send a command per step
+	// Applies the temperature while the slider moves, at most every 150 ms. This is a
+	// throttle: the timer is not restarted by further changes, so the screen follows the
+	// slider live instead of waiting for it to stop.
 	onTemperatureChanged: {
-		if (active) applyTimer.restart();
+		if (active && !applyTimer.running) applyTimer.start();
 	}
 
 	Timer {

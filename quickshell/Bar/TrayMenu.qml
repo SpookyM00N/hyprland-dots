@@ -67,7 +67,7 @@ Scope {
 
 		Rectangle {
 			anchors.fill: parent
-			color: Theme.surface
+			color: Theme.capsule
 			radius: Theme.radius
 
 			FocusScope {

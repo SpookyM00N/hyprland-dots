@@ -3,13 +3,24 @@ import ".."
 
 // The notifications section of the panel: Clear all, grouped entries, stacks
 // and the empty state. Owns its own expand/collapse and Clear all state.
+// Each card is a NotificationEntry.
+//
+// The notifications service (Notifications.qml) provides:
+//   groups                    list of { key, appName, entries: [entry] }, newest group first.
+//                             A new array on every change, so it is mirrored into a stable
+//                             ListModel below (see syncGroups).
+//   expired                   the entries: { key, appName, summary, body, appIcon, image,
+//                             urgency, timestamp, actions: [{ identifier, text }] }
+//   silent                    bool, read and write: mute notifications
+//   clear(), remove(key)      drop everything, or one entry
+//   isLive(key), invoke(key, actionIdentifier), iconSourceOf(entry)
 PanelSection {
 	id: section
 
 	// The notifications service, set by the panel
 	required property var notifications
 
-	// Width of the notification list. Entries are sized from this, not from parent,
+	// Width of the notification list. Cards are sized from this, not from parent,
 	// because a delegate's parent is already null while it is being removed.
 	readonly property real listWidth: groupList.width
 
@@ -18,6 +29,16 @@ PanelSection {
 
 	// True while Clear all is playing its slide-outs
 	property bool clearing: false
+
+	// Timing in ms. Clear all waits for the slowest card, so it follows these.
+	readonly property int slideDuration: 220
+	readonly property int collapseDuration: 180
+	readonly property int clearStagger: 160
+
+	// Space kept under each card and under each group. It collapses with the item, so
+	// removing something never makes the list jump.
+	readonly property int entryGap: 6
+	readonly property int groupGap: 12
 
 	radius: Theme.radius * 4
 	fillsHeight: true
@@ -29,15 +50,73 @@ PanelSection {
 		expandedGroups = next;
 	}
 
-	// Slides every entry out, then clears the list once the slides have finished
+	// The groups, by key. Each group keeps its object while its entries are unchanged,
+	// so only the group that really changed rebuilds its cards.
+	property var groupMap: ({})
+
+	// One row per group, in display order. The service hands out a brand new array on every
+	// change, which would rebuild the whole list and send the scroll position back to the
+	// top. Rows here are added, removed and moved instead, so the list stays where it is.
+	ListModel {
+		id: groupModel
+	}
+
+	function sameEntries(a, b) {
+		if (!a || a.entries.length !== b.entries.length) return false;
+		for (let i = 0; i < a.entries.length; i++)
+			if (a.entries[i].key !== b.entries[i].key) return false;
+		return true;
+	}
+
+	// Brings groupModel in line with the service's groups
+	function syncGroups() {
+		const groups = notifications.groups;
+		const old = groupMap;
+		const next = {};
+		for (const g of groups) next[g.key] = sameEntries(old[g.key], g) ? old[g.key] : g;
+
+		// Groups that are leaving keep their data until their rows are gone
+		groupMap = Object.assign({}, old, next);
+
+		for (let i = groupModel.count - 1; i >= 0; i--)
+			if (!next[groupModel.get(i).gkey]) groupModel.remove(i);
+
+		for (let i = 0; i < groups.length; i++) {
+			const key = groups[i].key;
+			if (i < groupModel.count && groupModel.get(i).gkey === key) continue;
+			let from = -1;
+			for (let j = i + 1; j < groupModel.count; j++) {
+				if (groupModel.get(j).gkey === key) {
+					from = j;
+					break;
+				}
+			}
+			if (from >= 0) groupModel.move(from, i, 1);
+			else groupModel.insert(i, { gkey: key });
+		}
+
+		groupMap = next;
+	}
+
+	Connections {
+		target: section.notifications
+		function onGroupsChanged() {
+			section.syncGroups();
+		}
+	}
+
+	Component.onCompleted: syncGroups()
+
+	// Slides every card out, top to bottom, then clears the list once they have finished
 	function clearAll() {
+		if (clearing) return;
 		clearing = true;
 		clearTimer.restart();
 	}
 
 	Timer {
 		id: clearTimer
-		interval: 220
+		interval: section.slideDuration + section.clearStagger + 40
 		onTriggered: {
 			section.notifications.clear();
 			section.clearing = false;
@@ -55,193 +134,11 @@ PanelSection {
 		font.pixelSize: 96
 	}
 
-	// One notification entry, drawn the same way as a popup: icon on the left
-	// quarter, text on the rest. Slides out to the right when dismissed or cleared,
-	// using the same timing as the popups.
-	// Sized and positioned by ids, not parent, so it stays valid while removed.
-	Component {
-		id: entryDelegate
-
-		Item {
-			id: entryRoot
-			required property var modelData
-			width: section.listWidth
-			height: entryBox.height
-
-			// Slides this entry out to the right
-			function leave() {
-				if (!entryOut.running) entryOut.start();
-			}
-
-			// Clear all started: slide this entry out too
-			Connections {
-				target: section
-				function onClearingChanged() {
-					if (section.clearing) entryRoot.leave();
-				}
-			}
-
-			// Same timing as the popup's slide-out
-			NumberAnimation {
-				id: entryOut
-				target: entryTranslate
-				property: "x"
-				to: entryRoot.width
-				duration: 280
-				easing.type: Easing.InCubic
-				onFinished: {
-					// Dismissed: remove now. Cleared: Clear all removes the list itself.
-					if (!section.clearing) section.notifications.remove(entryRoot.modelData.key);
-				}
-			}
-
-			Rectangle {
-				id: entryBox
-				width: entryRoot.width
-				implicitHeight: Math.max(entryColumn.implicitHeight, iconArea.height) + 16
-				height: implicitHeight
-				radius: Theme.radius + 2
-				color: Theme.base
-				border.width: 0.5
-				border.color: Theme.capsule
-
-				transform: Translate {
-					id: entryTranslate
-					x: 0
-				}
-
-				// Left quarter: image or app icon
-				Item {
-					id: iconArea
-					x: 8
-					y: 8
-					width: entryBox.width / 4 - 8
-					height: 48
-
-					Image {
-						x: (iconArea.width - width) / 2
-						width: 48
-						height: 48
-						sourceSize: Qt.size(48, 48)
-						fillMode: Image.PreserveAspectFit
-						asynchronous: true
-						source: section.notifications.iconSourceOf(entryRoot.modelData)
-					}
-				}
-
-				// Right three quarters: text
-				Column {
-					id: entryColumn
-					x: iconArea.width + 16
-					y: 8
-					width: entryBox.width - (iconArea.width + 16) - 36
-					spacing: 3
-
-					Text {
-						id: summaryText
-						width: entryColumn.width
-						text: entryRoot.modelData.summary
-						color: Theme.text
-						font.family: Theme.font
-						font.pixelSize: Theme.fontSize
-						font.bold: true
-						wrapMode: Text.Wrap
-						textFormat: Text.PlainText
-					}
-
-					Text {
-						id: bodyText
-						width: entryColumn.width
-						visible: text !== ""
-						text: entryRoot.modelData.body
-						color: Theme.text
-						font.family: Theme.font
-						font.pixelSize: Theme.fontSize
-						wrapMode: Text.Wrap
-						textFormat: Text.PlainText
-					}
-
-					Text {
-						text: Qt.formatTime(new Date(entryRoot.modelData.timestamp), "HH:mm")
-						color: Theme.accent
-						font.family: Theme.font
-						font.pixelSize: Theme.fontSize - 2
-					}
-
-					Row {
-						spacing: 6
-
-						Repeater {
-							model: entryRoot.modelData.actions
-
-							delegate: Rectangle {
-								id: actionBox
-								required property var modelData
-								width: actionLabel.implicitWidth + 16
-								height: actionLabel.implicitHeight + 8
-								radius: Theme.radius
-								color: Theme.capsule
-								opacity: enabled ? 1 : 0.4
-								// Actions only work while the live notification is still open
-								enabled: section.notifications.isLive(entryRoot.modelData.key)
-
-								Text {
-									id: actionLabel
-									x: (actionBox.width - width) / 2
-									y: (actionBox.height - height) / 2
-									text: actionBox.modelData.text
-									color: Theme.text
-									font.family: Theme.font
-									font.pixelSize: Theme.fontSize
-									textFormat: Text.PlainText
-								}
-
-								MouseArea {
-									anchors.fill: actionBox
-									enabled: actionBox.enabled
-									onClicked: section.notifications.invoke(entryRoot.modelData.key, actionBox.modelData.identifier)
-								}
-							}
-						}
-					}
-				}
-
-				// Dismiss this entry. Only this box removes it, not the rest of the entry.
-				Rectangle {
-					id: dismissBox
-					anchors.top: entryBox.top
-					anchors.right: entryBox.right
-					anchors.margins: 6
-					width: 22
-					height: 22
-					radius: height / 2
-					color: Theme.capsule
-
-					Text {
-						x: (dismissBox.width - width) / 2
-						y: (dismissBox.height - height) / 2
-						text: "\udb84\udf98"
-						color: Theme.accent
-						font.family: Theme.font
-						font.pixelSize: 12
-						font.bold: true
-						renderType: Text.NativeRendering
-					}
-
-					MouseArea {
-						anchors.fill: dismissBox
-						onClicked: entryRoot.leave()
-					}
-				}
-			}
-		}
-	}
-
 	Rectangle {
 		id: clearAllButton
 		anchors.top: parent.top
 		anchors.left: parent.left
-		width: clearRow.implicitWidth + 38
+		width: clearIcon.implicitWidth + 38
 		height: 34
 		radius: Theme.radius * 2
 		color: Theme.capsule
@@ -249,20 +146,29 @@ PanelSection {
 		border.width: 1
 		opacity: enabled ? 1 : 0.4
 		enabled: section.notifications.expired.length > 0 && !section.clearing
+		scale: clearArea.pressed ? 0.95 : 1
 
-		Row {
-			id: clearRow
+		Behavior on border.color {
+			ColorAnimation { duration: 120 }
+		}
+
+		Behavior on opacity {
+			NumberAnimation { duration: 150 }
+		}
+
+		Behavior on scale {
+			NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+		}
+
+		Text {
+			id: clearIcon
 			anchors.centerIn: parent
-			spacing: 6
-
-			Text {
-				text: "\udb83\udc62"
-				color: Theme.text
-				font.family: Theme.font
-				font.pixelSize: 20
-				font.bold: true
-				renderType: Text.NativeRendering
-			}
+			text: "\udb83\udc62"
+			color: Theme.text
+			font.family: Theme.font
+			font.pixelSize: 20
+			font.bold: true
+			renderType: Text.NativeRendering
 		}
 
 		MouseArea {
@@ -315,6 +221,10 @@ PanelSection {
 			border.width: 2
 			border.color: Theme.accent
 
+			Behavior on color {
+				ColorAnimation { duration: 150 }
+			}
+
 			// Thumb: slides to the right when on, and grows slightly
 			Rectangle {
 				id: muteThumb
@@ -331,6 +241,10 @@ PanelSection {
 
 				Behavior on width {
 					NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+				}
+
+				Behavior on color {
+					ColorAnimation { duration: 150 }
 				}
 			}
 		}
@@ -350,135 +264,239 @@ PanelSection {
 		anchors.bottom: muteRow.top
 		anchors.bottomMargin: 10
 		clip: true
-		spacing: 12
-		model: section.notifications.groups
+		model: groupModel
 
-		delegate: Column {
-			id: groupColumn
-			required property var modelData
-			width: groupList.width
-			spacing: 6
+		// Spacing between groups lives inside each delegate (see groupGap), so a group can
+		// close its own gap when it goes away.
+		spacing: 0
+
+		// New groups fade in, and the others glide aside instead of snapping
+		add: Transition {
+			NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 }
+		}
+
+		displaced: Transition {
+			NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutCubic }
+		}
+
+		delegate: Item {
+			id: groupItem
+			required property string gkey
+
+			// This group's data, from groupMap
+			property var group: section.groupMap[gkey]
+
+			// Runs 1 to 0 when the last entry of the group is dismissed
+			property real collapse: 1
+			property string pendingKey: ""
 
 			// Stacked: more than two entries, and not expanded
-			readonly property bool bunched: modelData.entries.length > 2 && !section.expandedGroups[modelData.key]
+			readonly property bool bunched: group.entries.length > 2 && !section.expandedGroups[gkey]
 
-			// Height of the newest entry, which is the card the stack shows
-			readonly property real cardHeight: bunchRepeater.count > 0 && bunchRepeater.itemAt(0) ? bunchRepeater.itemAt(0).height : 0
+			// The card the stack shows, and its height
+			property Item topCard: null
+			readonly property real cardHeight: topCard ? topCard.boxHeight : 0
 
-			Text {
-				id: groupHeader
-				width: groupColumn.width
-				text: groupColumn.modelData.appName !== ""
-					? groupColumn.modelData.appName + "  (" + groupColumn.modelData.entries.length + ")"
-					: "No App Name"
-				color: Theme.accent
-				font.family: Theme.font
-				font.pixelSize: Theme.fontSize
-				font.bold: true
-				elide: Text.ElideRight
-				textFormat: Text.PlainText
+			width: groupList.width
+			height: (groupColumn.height + section.groupGap) * collapse
+			clip: collapse < 1
 
-				// Clicking the header collapses an expanded group
-				MouseArea {
-					anchors.fill: groupHeader
-					enabled: groupColumn.modelData.entries.length > 2
-					onClicked: section.toggleGroup(groupColumn.modelData.key)
+			// A card has finished sliding out. Close the space it leaves: the whole group
+			// if it was the last entry, otherwise just the card.
+			function retire(card) {
+				if (section.clearing) return; // Clear all removes everything itself
+				if (group.entries.length <= 1) {
+					pendingKey = card.entry.key;
+					groupCollapse.start();
+				} else {
+					card.collapseAndRemove();
 				}
 			}
 
-			// Holds whichever view is showing. Its height animates between the stack
-			// and the expanded list, and clip hides the part that is changing.
-			Item {
-				id: groupBody
-				width: groupColumn.width
-				height: groupColumn.bunched ? bunchView.height : expandedList.implicitHeight
-				clip: true
+			NumberAnimation {
+				id: groupCollapse
+				target: groupItem
+				property: "collapse"
+				to: 0
+				duration: section.collapseDuration
+				easing.type: Easing.OutCubic
+				onFinished: section.notifications.remove(groupItem.pendingKey)
+			}
 
-				Behavior on height {
-					NumberAnimation {
-						duration: 300
-						easing.type: Easing.OutCubic
-					}
+			// One card. Used by both views, so a card looks the same stacked or expanded.
+			Component {
+				id: cardDelegate
+
+				NotificationEntry {
+					id: card
+					required property var modelData
+					entry: modelData
+					notifications: section.notifications
+					width: section.listWidth
+					clearing: section.clearing
+					staggerRef: groupList
+					collapsible: !groupItem.bunched
+					gap: section.entryGap
+					slideDuration: section.slideDuration
+					collapseDuration: section.collapseDuration
+					clearStagger: section.clearStagger
+					onSlideFinished: groupItem.retire(card)
 				}
+			}
 
-				// Stacked view: newest entry on top, two cards peeking out behind it
-				Item {
-					id: bunchView
-					width: groupBody.width
-					height: groupColumn.cardHeight + 12
-					opacity: groupColumn.bunched ? 1 : 0
-					visible: opacity > 0
+			Column {
+				id: groupColumn
+				width: groupItem.width
+				spacing: 6
+				opacity: groupItem.collapse
+
+				Text {
+					id: groupHeader
+					width: groupColumn.width
+					text: groupItem.group.appName !== ""
+						? groupItem.group.appName + "  (" + groupItem.group.entries.length + ")"
+						: "No App Name"
+					color: Theme.accent
+					opacity: section.clearing ? 0 : 1
+					font.family: Theme.font
+					font.pixelSize: Theme.fontSize
+					font.bold: true
+					elide: Text.ElideRight
+					textFormat: Text.PlainText
 
 					Behavior on opacity {
-						NumberAnimation { duration: 180 }
+						NumberAnimation { duration: 200 }
 					}
 
-					// Clicking the stack expands the group. Declared first, so entries on top
-					// still receive their own clicks (dismiss, actions).
+					// Clicking the header collapses an expanded group
 					MouseArea {
-						anchors.fill: bunchView
-						onClicked: section.toggleGroup(groupColumn.modelData.key)
-					}
-
-					Rectangle {
-						x: 12
-						y: 12
-						width: bunchView.width - 24
-						height: groupColumn.cardHeight
-						radius: Theme.radius + 2
-						color: Theme.base
-						border.width: 0.5
-						border.color: Theme.accent
-						opacity: 0.4
-					}
-
-					Rectangle {
-						x: 6
-						y: 6
-						width: bunchView.width - 12
-						height: groupColumn.cardHeight
-						radius: Theme.radius + 2
-						color: Theme.base
-						border.width: 0.5
-						border.color: Theme.accent
-						opacity: 0.7
-					}
-
-					Repeater {
-						id: bunchRepeater
-						model: groupColumn.modelData.entries.slice(0, 1)
-						delegate: entryDelegate
+						anchors.fill: groupHeader
+						enabled: groupItem.group.entries.length > 2
+						onClicked: section.toggleGroup(groupItem.gkey)
 					}
 				}
 
-				// Expanded view: every entry, newest first
-				Column {
-					id: expandedList
-					width: groupBody.width
-					spacing: 6
-					opacity: groupColumn.bunched ? 0 : 1
-					visible: opacity > 0
+				// Holds whichever view is showing. Its height animates between the stack
+				// and the expanded list, and clip hides the part that is changing.
+				Item {
+					id: groupBody
+					width: groupColumn.width
+					clip: true
 
-					Behavior on opacity {
-						NumberAnimation { duration: 180 }
+					// The expanded list ends with the gap of its last card, which is not wanted here
+					height: groupItem.bunched ? bunchView.height : Math.max(0, expandedList.implicitHeight - section.entryGap)
+
+					Behavior on height {
+						NumberAnimation {
+							duration: 300
+							easing.type: Easing.OutCubic
+						}
 					}
 
-					Repeater {
-						model: groupColumn.modelData.entries
-						delegate: entryDelegate
+					// Stacked view: newest entry on top, two cards peeking out behind it
+					Item {
+						id: bunchView
+						y: groupItem.bunched ? 0 : 6
+						width: groupBody.width
+						height: groupItem.cardHeight + 12
+						opacity: groupItem.bunched ? 1 : 0
+						visible: opacity > 0
+
+						Behavior on opacity {
+							NumberAnimation { duration: 180 }
+						}
+
+						Behavior on y {
+							NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+						}
+
+						// Clicking the stack expands the group. Declared first, so cards on top
+						// still receive their own clicks (dismiss, actions).
+						MouseArea {
+							anchors.fill: bunchView
+							onClicked: section.toggleGroup(groupItem.gkey)
+						}
+
+						Rectangle {
+							x: 12
+							y: 12
+							width: bunchView.width - 24
+							height: groupItem.cardHeight
+							radius: Theme.radius + 2
+							color: Theme.base
+							border.width: 0.5
+							border.color: Theme.accent
+							opacity: section.clearing ? 0 : 0.4
+
+							Behavior on opacity {
+								NumberAnimation { duration: 200 }
+							}
+						}
+
+						Rectangle {
+							x: 6
+							y: 6
+							width: bunchView.width - 12
+							height: groupItem.cardHeight
+							radius: Theme.radius + 2
+							color: Theme.base
+							border.width: 0.5
+							border.color: Theme.accent
+							opacity: section.clearing ? 0 : 0.7
+
+							Behavior on opacity {
+								NumberAnimation { duration: 200 }
+							}
+						}
+
+						Repeater {
+							model: groupItem.group.entries.slice(0, 1)
+							delegate: cardDelegate
+							onItemAdded: (index, item) => groupItem.topCard = item
+						}
+					}
+
+					// Expanded view: every entry, newest first. It is always built, so
+					// switching views never waits for it and never pops.
+					Column {
+						id: expandedList
+						y: groupItem.bunched ? -6 : 0
+						width: groupBody.width
+						spacing: 0
+						opacity: groupItem.bunched ? 0 : 1
+						visible: opacity > 0
+
+						Behavior on opacity {
+							NumberAnimation { duration: 180 }
+						}
+
+						Behavior on y {
+							NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+						}
+
+						Repeater {
+							model: groupItem.group.entries
+							delegate: cardDelegate
+						}
 					}
 				}
 			}
 		}
 	}
 
-	// Shown when there is nothing to list
+	// Shown when there is nothing to list. Follows the list itself, so it can never
+	// appear on top of entries.
 	Text {
 		anchors.centerIn: groupList
-		visible: section.notifications.expired.length === 0
+		opacity: groupList.count === 0 ? 1 : 0
+		visible: opacity > 0
 		text: "No notifications"
 		color: Theme.accent
 		font.family: Theme.font
 		font.pixelSize: Theme.fontSize
+
+		Behavior on opacity {
+			NumberAnimation { duration: 250 }
+		}
 	}
 }

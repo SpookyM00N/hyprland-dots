@@ -15,7 +15,10 @@ PanelSection {
 	// Idle inhibitor, owned by the shell and passed in by the panel
 	required property var idle
 
-	// Audio service, the same one the bar uses
+	// Asks the panel to hide and then take a screenshot, so the panel is not in the picture
+	signal screenshotRequested()
+
+	// Audio state. This is its own instance; PipeWire keeps it in step with the bar's.
 	Audio {
 		id: audio
 	}
@@ -32,10 +35,16 @@ PanelSection {
 
 	// Whether a button's action is currently on
 	function isOn(action) {
-		return (action === "idle" && idle.active) || (action === "speaker" && audio.sinkMuted) || (action === "mic" && audio.sourceMuted) || (action === "reading" && reading.active);
+		switch (action) {
+		case "idle": return idle.active;
+		case "speaker": return !!audio.sink && audio.sinkMuted;
+		case "mic": return !!audio.source && audio.sourceMuted;
+		case "reading": return reading.active;
+		default: return false;
+		}
 	}
 
-	// The icon a button shows: the speaker icon changes with the mute state
+	// The icon a button shows: the speaker and mic icons change with the mute state
 	function iconOf(modelData) {
 		if (modelData.action === "speaker") return audio.sinkMuted ? "\udb81\udd7e" : "\udb81\udd81";
 		if (modelData.action === "mic") return audio.sourceMuted ? "\uF130" : "\uF131";
@@ -49,26 +58,15 @@ PanelSection {
 		+ "elif command -v htop >/dev/null 2>&1; then exec ${TERMINAL:-kitty} -e htop; "
 		+ "else notify-send Tasks 'Install btop or htop'; fi"
 
-	// Asks the panel to hide before a screenshot, so it is not in the picture
-	signal hideRequested()
-
-	// Waits for the panel's 380ms slide-out to finish, then starts the screenshot
-	Timer {
-		id: screenshotTimer
-		interval: 420
-		onTriggered: Quickshell.execDetached(["hyprshot", "-zm", "region"])
-	}
-
 	// Runs a button's action when it is clicked
 	function activate(action) {
-		if (action === "idle") idle.toggle();
-		else if (action === "speaker") audio.toggleSinkMute();
-		else if (action === "mic") audio.toggleSourceMute();
-		else if (action === "reading") reading.toggle();
-		else if (action === "tasks") Quickshell.execDetached(["sh", "-c", tools.taskScript]);
-		else if (action === "screenshot") {
-			tools.hideRequested();
-			screenshotTimer.restart();
+		switch (action) {
+		case "idle": idle.toggle(); break;
+		case "speaker": audio.toggleSinkMute(); break;
+		case "mic": audio.toggleSourceMute(); break;
+		case "reading": reading.toggle(); break;
+		case "tasks": Quickshell.execDetached(["sh", "-c", tools.taskScript]); break;
+		case "screenshot": tools.screenshotRequested(); break;
 		}
 	}
 
@@ -80,11 +78,11 @@ PanelSection {
 	// and the padding of all three buttons. The section's content width is its width less 20.
 	readonly property real extendedWidth: tools.width - 20 - 2 * (fabSize + 2 * shadowPad) - 2 * shadowPad
 
-	// The rows. The first button in each row is the medium extended FAB, which shows its label.
-	// The medium FABs show their icon only.
+	// The rows. The first button in each row is the medium extended FAB, which shows its
+	// icon and label. The medium FABs show their icon only.
 	readonly property var rows: [
-		[ { icon: "\udb80\udd76" + " " + "Idle-Inhibitor", extended: true, action: "idle" }, { icon: "\udb81\udd7e", action: "speaker" }, { icon: "\uF130", action: "mic" } ],
-		[ { icon: "\udb80\ude08 Reading-Mode", extended: true, action: "reading" }, { icon: "\udb83\ude51", action: "screenshot" }, { icon: "\uec19", action: "tasks" } ]
+		[ { icon: "\udb80\udd76", label: "Idle-Inhibitor", extended: true, action: "idle" }, { icon: "\udb81\udd7e", action: "speaker" }, { icon: "\uF130", action: "mic" } ],
+		[ { icon: "\udb80\ude08", label: "Reading-Mode", extended: true, action: "reading" }, { icon: "\udb83\ude51", action: "screenshot" }, { icon: "\uec19", action: "tasks" } ]
 	]
 
 	// One button: a medium FAB, or a medium extended FAB when extended is true
@@ -98,19 +96,24 @@ PanelSection {
 			readonly property bool extended: modelData.extended === true
 			readonly property bool checked: tools.isOn(modelData.action)
 			readonly property string shownIcon: tools.iconOf(modelData)
+			readonly property string label: modelData.label ?? ""
 			readonly property real faceWidth: extended ? tools.extendedWidth : tools.fabSize
 			readonly property int faceHeight: tools.fabSize
 
 			width: faceWidth + 2 * tools.shadowPad
 			height: faceHeight + 2 * tools.shadowPad
 
-			// The shadow is drawn on this item's layer. The padding gives it room to show.
+			// The shadow is drawn on this item's layer. The padding gives it room to show,
+			// so the blur is kept small enough to fit inside it. A wider blur is cut off
+			// at the edge of the layer and shows as a hard line.
 			layer.enabled: true
+			layer.smooth: true
 			layer.effect: MultiEffect {
 				shadowEnabled: true
 				shadowColor: "#000000"
 				shadowOpacity: 0.4
-				shadowBlur: 0.8
+				blurMax: 8
+				shadowBlur: 0.6
 				shadowVerticalOffset: 2
 			}
 
@@ -121,6 +124,15 @@ PanelSection {
 				height: button.faceHeight
 				radius: 14
 				color: button.checked ? Theme.accent : Theme.base
+				scale: area.pressed ? 0.96 : 1
+
+				Behavior on color {
+					ColorAnimation { duration: 150 }
+				}
+
+				Behavior on scale {
+					NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+				}
 
 				// State layer: a light overlay that appears on hover and deepens on press
 				Rectangle {
@@ -128,6 +140,10 @@ PanelSection {
 					radius: parent.radius
 					color: Theme.accent
 					opacity: area.pressed ? 0.16 : (area.containsMouse ? 0.08 : 0)
+
+					Behavior on opacity {
+						NumberAnimation { duration: 100 }
+					}
 				}
 
 				// Medium FAB: icon only, centred
@@ -138,7 +154,11 @@ PanelSection {
 					color: button.checked ? Theme.base : Theme.accent
 					font.family: Theme.font
 					font.pixelSize: 28
-					renderType: Text.NativeRendering
+					renderType: Text.QtRendering
+
+					Behavior on color {
+						ColorAnimation { duration: 150 }
+					}
 				}
 
 				// Medium extended FAB: icon and label side by side, centred
@@ -146,15 +166,42 @@ PanelSection {
 					anchors.centerIn: parent
 					width: implicitWidth
 					height: implicitHeight
-					spacing: 10
+					spacing: 12
 					visible: button.extended
 
+					// Fixed icon slot, so every icon takes the same space and sits on the same centre
+					Item {
+						width: 28
+						height: 28
+						anchors.verticalCenter: parent.verticalCenter
+
+						Text {
+							anchors.centerIn: parent
+							text: button.shownIcon
+							color: button.checked ? Theme.base : Theme.accent
+							font.family: Theme.font
+							font.pixelSize: 24
+							renderType: Text.QtRendering
+
+							Behavior on color {
+								ColorAnimation { duration: 150 }
+							}
+						}
+					}
+
 					Text {
-						text: button.shownIcon
+						anchors.verticalCenter: parent.verticalCenter
+						text: button.label
 						color: button.checked ? Theme.base : Theme.accent
 						font.family: Theme.font
-						font.pixelSize: 20
-						renderType: Text.NativeRendering
+						font.pixelSize: 18
+						font.weight: Font.Medium
+						renderType: Text.QtRendering
+						textFormat: Text.PlainText
+
+						Behavior on color {
+							ColorAnimation { duration: 150 }
+						}
 					}
 				}
 
@@ -212,7 +259,7 @@ PanelSection {
 
 	// Brightness slider, below the rows. Styled after the Material 3 expressive slider:
 	// a rounded track, a thin tall handle with a gap on each side, and a stop dot at the end.
-	// Dragging sets the screen brightness, which is saved and restored on restart.
+	// Dragging or scrolling sets the screen brightness, which is saved and restored on restart.
 	Item {
 		id: brightnessSlider
 		y: rowsColumn.y + rowsColumn.height + 12
@@ -228,13 +275,26 @@ PanelSection {
 		readonly property int handleHeight: 40
 		readonly property int gap: 4
 		readonly property real travel: width - handleWidth
-		readonly property real handleX: travel * value
+
+		// Handle position. It glides when the value jumps (switching between brightness and
+		// colour temperature, or a scroll step), but follows the pointer exactly while dragging.
+		property real handleX: travel * value
+
+		Behavior on handleX {
+			enabled: !sliderArea.pressed
+			NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+		}
+
+		// Sets the slider to a value from 0 to 1
+		function setValue(v) {
+			const p = Math.max(0, Math.min(1, v));
+			if (reading.active) reading.setPosition(p);
+			else brightness.value = p;
+		}
 
 		// Moves the handle to a horizontal position within the slider
 		function setFromX(mouseX) {
-			const p = Math.max(0, Math.min(1, (mouseX - handleWidth / 2) / travel));
-			if (reading.active) reading.setPosition(p);
-			else brightness.value = p;
+			setValue((mouseX - handleWidth / 2) / travel);
 		}
 
 		// Inactive track: the full length, so both ends are always rounded
@@ -291,11 +351,14 @@ PanelSection {
 		}
 
 		MouseArea {
+			id: sliderArea
 			anchors.fill: parent
+			preventStealing: true
 			onPressed: (mouse) => brightnessSlider.setFromX(mouse.x)
 			onPositionChanged: (mouse) => {
 				if (pressed) brightnessSlider.setFromX(mouse.x);
 			}
+			onWheel: (wheel) => brightnessSlider.setValue(brightnessSlider.value + (wheel.angleDelta.y > 0 ? 0.03 : -0.03))
 		}
 	}
 }

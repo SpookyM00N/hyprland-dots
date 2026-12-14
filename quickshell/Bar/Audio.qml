@@ -1,6 +1,9 @@
 import QtQuick
 import Quickshell.Services.Pipewire
 
+// Audio state and controls for the panel: the output that is actually playing, and the
+// default input. Volume goes from 0 to 1. Everything is read from PipeWire, so several
+// instances of this file always agree with each other.
 Item {
 	id: root
 
