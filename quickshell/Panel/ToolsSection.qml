@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import ".."
 import "../Bar"
+import "../Components"
 import "Tools"
 
 // The tools section of the panel. Two rows, each with one raised medium extended FAB

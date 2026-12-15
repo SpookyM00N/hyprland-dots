@@ -1,6 +1,6 @@
 import QtQuick
 import ".."
-
+import "../Components"
 // One notification card, drawn the same way as a popup: icon on the left quarter, text on
 // the rest. It slides in when new, slides out to the right when dismissed and then emits
 // slideFinished(). The owner decides how the space it leaves is closed (collapseAndRemove()).

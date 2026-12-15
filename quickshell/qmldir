@@ -1,8 +1,10 @@
-singleton Theme 1.0 Theme.qml
+singleton Theme 1.0 Components/Theme.qml
+singleton Tooltips 1.0 Components/Tooltips.qml
 Bar 1.0 Bar.qml
 Capsule 1.0 Bar/Capsule.qml
 TrayMenu 1.0 Bar/TrayMenu.qml
 NetSpeed 1.0 Bar/NetSpeed.qml
 Audio 1.0 Bar/Audio.qml
+TooltipArea 1.0 Components/TooltipArea.qml
 
-PanelSection 1.0 PanelSection.qml
+PanelSection 1.0 Components/PanelSection.qml

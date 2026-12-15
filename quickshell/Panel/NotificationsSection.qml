@@ -1,6 +1,6 @@
 import QtQuick
 import ".."
-
+import "../Components"
 // The notifications section of the panel: Clear all, grouped entries, stacks
 // and the empty state. Owns its own expand/collapse and Clear all state.
 // Each card is a NotificationEntry.

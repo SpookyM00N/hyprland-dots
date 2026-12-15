@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import ".."
+import "../Components"
 
 // The profile section: a large user icon on the left, at the top. The user and host
 // name are bold, with the distro and kernel below in a smaller, faded font. The text

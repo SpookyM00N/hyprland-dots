@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import ".."
-
+import "../Components"
 // The notifications panel. Draws its three sections: profile, tools and notifications.
 // Each section lives in its own file in this folder.
 PanelWindow {

@@ -12,6 +12,6 @@ Rectangle {
 	Row {
 		id: row
 		anchors.centerIn: parent
-		spacing:6
+		spacing: 8
 	}
 }

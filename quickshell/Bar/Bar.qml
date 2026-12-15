@@ -5,10 +5,12 @@ import QtQuick.Layouts
 import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 import ".."
+import "../Components"
+
 PanelWindow {
 	id: bar
 	WlrLayershell.namespace: "quickshell:bar"
-
+	//HyprlandWindow.opacity: 0.8
 	// notification button click signal;
 	signal notificationsClicked()
 	property var notifications: null
@@ -31,7 +33,7 @@ PanelWindow {
 	Rectangle {
 		anchors.fill: parent
 		radius: Theme.radius + 4
-		color: Theme.base 
+		color: Theme.base
 	}
 
 	// Taskbar icons ordering for open apps  
@@ -58,12 +60,27 @@ PanelWindow {
 		order = next;
 	}
 
+	// Updates the taskbar when a window opens or closes. ToplevelManager.toplevels.values
+	// already drives reactive bindings elsewhere (the workspace and taskbar models), so it
+	// has a proper change signal; reconcile() just isn't itself a binding, since it needs
+	// to merge the new list into the existing order rather than replace it outright.
+	Connections {
+		target: ToplevelManager.toplevels
+		function onValuesChanged() {
+			bar.reconcile();
+		}
+	}
+
+	// Safety net only: picks up anything the signal above might miss. Rare in practice,
+	// so this can run far less often than the old 300 ms poll did.
 	Timer {
-		interval: 300
+		interval: 5000
 		running: true
 		repeat: true
 		onTriggered: bar.reconcile()
 	}
+
+	Component.onCompleted: bar.reconcile()
 
 	SystemClock {
 		id: clock
@@ -94,6 +111,12 @@ PanelWindow {
 		return num + units[i] + "/s";
 	}
 
+	// Readable name for an audio device, or "None" when there is none
+	function deviceName(node) {
+		if (!node) return "None";
+		return node.description || node.nickname || node.name || "Unknown";
+	}
+
 	// Left: workspaces + taskbar
 	RowLayout {
 		anchors.left: parent.left
@@ -104,14 +127,16 @@ PanelWindow {
 		// Workspaces
 		Capsule {
 			Repeater {
-				model: Hyprland.workspaces.values
+				// Sorted by id: Hyprland doesn't guarantee the list arrives in order, and
+				// an unsorted bar reshuffles itself as workspaces are created out of order.
+				model: [...Hyprland.workspaces.values].sort((a, b) => a.id - b.id)
 
 				delegate: Rectangle {
 					required property var modelData
 
 					width: modelData.focused ? 44 : 26
 					height: 22
-					radius: Theme.radius
+					radius: height / 4
 					color: modelData.focused ? Theme.accent : Theme.base
 
 					Behavior on width {
@@ -182,7 +207,11 @@ PanelWindow {
 						source: Quickshell.iconPath(modelData.appId, "application-x-executable")
 					}
 
-					MouseArea {
+					TooltipArea {
+						id: taskArea
+						host: bar
+						text: modelData.title || modelData.appId
+						acceptedButtons: Qt.LeftButton
 						anchors.fill: parent
 						onClicked: modelData.activate()
 
@@ -200,13 +229,29 @@ PanelWindow {
 	RowLayout {
 		anchors.centerIn: parent
 
-		Capsule {
-			Text {
-				text: Qt.formatDateTime(clock.date, "hh:mm AP")
-				color: Theme.text
-				font.family: Theme.font
-				font.pixelSize: 15
-				renderType: Text.NativeRendering
+		Item {
+			implicitWidth: clockCapsule.width
+			implicitHeight: clockCapsule.height
+
+			Capsule {
+				id: clockCapsule
+
+				Text {
+					text: Qt.formatDateTime(clock.date, "hh:mm AP")
+					color: Theme.text
+					font.family: Theme.font
+					font.pixelSize: 15
+					renderType: Text.NativeRendering
+				}
+			}
+
+			MouseArea {
+				id: clockArea
+				anchors.fill: parent
+				hoverEnabled: true
+				onEntered: Tooltips.show(bar, clockArea, Qt.formatDateTime(clock.date, "dddd, dd-MM-yyyy"))
+				onExited: Tooltips.hide(clockArea)
+				Component.onDestruction: Tooltips.hide(clockArea)
 			}
 		}
 	}
@@ -215,7 +260,7 @@ PanelWindow {
 	RowLayout {
 		anchors.right: parent.right
 		anchors.verticalCenter: parent.verticalCenter
-		anchors.rightMargin: 10
+		anchors.rightMargin: Theme.barHeight + 10
 		spacing: 16
 
 		Row {
@@ -327,7 +372,11 @@ PanelWindow {
 									font.pixelSize: Theme.fontSize
 								}
 
-								MouseArea {
+								TooltipArea {
+									id: sinkArea
+									host: bar
+									text: "Output: " + bar.deviceName(audio.sink) + (audio.sinkMuted ? " (muted)" : "")
+									acceptedButtons: Qt.LeftButton
 									anchors.fill: parent
 									onWheel: (wheel) => {
 										if (wheel.angleDelta.y > 0) audio.adjustSink(0.05);
@@ -351,7 +400,12 @@ PanelWindow {
 									font.pixelSize: Theme.fontSize
 								}
 
-								MouseArea {
+								TooltipArea {
+									id: sourceArea
+									host: bar
+									text: "Input: " + bar.deviceName(audio.source) + (audio.sourceMuted ? " (muted)" : "")
+									acceptedButtons: Qt.LeftButton
+									onVisibleChanged: if (!visible) Tooltips.hide(sourceArea)
 									anchors.fill: parent
 									onWheel: (wheel) => {
 										if (wheel.angleDelta.y > 0) audio.adjustSource(0.05);
@@ -393,10 +447,45 @@ PanelWindow {
 				}
 
 				MouseArea {
+					id: notifArea
+					hoverEnabled: true
+					onEntered: Tooltips.show(bar, notifArea, "Notifications")
+					onExited: Tooltips.hide(notifArea)
+					Component.onDestruction: Tooltips.hide(notifArea)
 					anchors.fill: parent
 					onClicked: bar.notificationsClicked()
 				}
 			}
+		}
+	}
+
+	// Logout button: flush with the bar's top, bottom and right edges.
+	// Square on the left, rounded on the right to follow the bar's corner. No action yet.
+	Rectangle {
+		id: logoutButton
+		anchors.top: parent.top
+		anchors.bottom: parent.bottom
+		anchors.right: parent.right
+		width: Theme.barHeight
+		radius: Theme.radius + 4
+		color: "#e64553"
+
+		// Square off the left corners, so the left edge is a straight line
+		Rectangle {
+			anchors.left: parent.left
+			anchors.top: parent.top
+			anchors.bottom: parent.bottom
+			width: logoutButton.radius
+			color: logoutButton.color
+		}
+
+		Text {
+			anchors.centerIn: parent
+			text: "\u23fb"
+			color: "#ffffff"
+			font.family: Theme.font
+			font.pixelSize: 18
+			renderType: Text.NativeRendering
 		}
 	}
 }

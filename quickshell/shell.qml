@@ -43,7 +43,7 @@ ShellRoot {
 		}
 		implicitWidth: 1
 		implicitHeight: 1
-		color: "red"
+		color: "transparent"
 	}
 
 	IdleInhibit {
