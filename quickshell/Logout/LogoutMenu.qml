@@ -258,8 +258,8 @@ PanelWindow {
 		height: menu.panelHeight
 		radius: Theme.radius + 4
 		color: Theme.base
-		border.color: Theme.accent
-		border.width: 1
+		border.color: Theme.capsule
+		border.width: 0.5
 
 		// Keeps clicks from reaching the overlay, and scrolls the focus
 		MouseArea {

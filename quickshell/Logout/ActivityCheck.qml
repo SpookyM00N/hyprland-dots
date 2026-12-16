@@ -9,8 +9,8 @@ Process {
 	property var warnings: []
 
 	// Thresholds, in KB per second
-	readonly property int networkLimit: 500
-	readonly property int diskLimit: 5000
+	readonly property int networkLimit: 2000
+	readonly property int diskLimit: 20000
 
 	function start() {
 		if (running)
@@ -38,7 +38,7 @@ Process {
 
 		# Also count data still cached in memory, such as a copy to a slow USB stick
 		pending=$(awk '/^(Dirty|Writeback):/ { s += $2 } END { print s }' /proc/meminfo)
-		if [ $(( (d2 - d1) / 4 )) -gt "$2" ] || [ "$pending" -gt 200000 ]; then
+		if [ $(( (d2 - d1) / 4 )) -gt "$2" ] || [ "$pending" -gt 500000 ]; then
 			echo "Disk is still being written to"
 		fi
 		true
