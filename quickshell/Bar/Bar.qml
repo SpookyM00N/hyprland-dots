@@ -13,6 +13,7 @@ PanelWindow {
 	//HyprlandWindow.opacity: 0.8
 	// notification button click signal;
 	signal notificationsClicked()
+	signal logoutClicked()
 	property var notifications: null
 
 	anchors {
@@ -134,7 +135,7 @@ PanelWindow {
 				delegate: Rectangle {
 					required property var modelData
 
-					width: modelData.focused ? 44 : 26
+					width: modelData.focused ? 50 : 26
 					height: 22
 					radius: height / 4
 					color: modelData.focused ? Theme.accent : Theme.base
@@ -149,6 +150,7 @@ PanelWindow {
 						color: modelData.focused ? Theme.base : Theme.text
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
+						renderType: Text.NativeRendering
 					}
 
 					MouseArea {
@@ -200,9 +202,12 @@ PanelWindow {
 
 					Image {
 						anchors.centerIn: parent
-						width: 18
-						height: 18
-						sourceSize: Qt.size(24, 24)
+						width: 22
+						height: 22
+						smooth: true
+						mipmap: true
+						asynchronous: true
+						sourceSize: Qt.size(22 * 2, 22 * 2)
 						fillMode: Image.PreserveAspectFit
 						source: Quickshell.iconPath(modelData.appId, "application-x-executable")
 					}
@@ -468,7 +473,14 @@ PanelWindow {
 		anchors.right: parent.right
 		width: Theme.barHeight
 		radius: Theme.radius + 4
-		color: "#e64553"
+		// Resting colour is unchanged; it only reacts to the pointer
+		color: logoutArea.pressed ? Qt.darker("#e64553", 1.18)
+			: logoutArea.containsMouse ? Qt.lighter("#e64553", 1.1)
+			: "#e64553"
+
+		Behavior on color {
+			ColorAnimation { duration: 100 }
+		}
 
 		// Square off the left corners, so the left edge is a straight line
 		Rectangle {
@@ -481,11 +493,23 @@ PanelWindow {
 
 		Text {
 			anchors.centerIn: parent
+			// The icon sinks by 1px while held down
+			anchors.verticalCenterOffset: logoutArea.pressed && logoutArea.containsMouse ? 1 : 0
 			text: "\u23fb"
 			color: "#ffffff"
 			font.family: Theme.font
 			font.pixelSize: 18
 			renderType: Text.NativeRendering
+		}
+
+		MouseArea {
+			id: logoutArea
+			anchors.fill: parent
+			hoverEnabled: true
+			onEntered: Tooltips.show(bar, logoutArea, "Power-Menu")
+			onExited: Tooltips.hide(logoutArea)
+			cursorShape: Qt.PointingHandCursor
+			onClicked: bar.logoutClicked()
 		}
 	}
 }

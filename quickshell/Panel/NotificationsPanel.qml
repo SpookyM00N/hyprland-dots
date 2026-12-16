@@ -1,12 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import ".."
 import "../Components"
 // The notifications panel. Draws its three sections: profile, tools and notifications.
 // Each section lives in its own file in this folder.
 PanelWindow {
 	id: panel
+	WlrLayershell.namespace: "quickshell:notifications"
 
 	property bool open: false
 	required property var notifications
@@ -16,17 +18,27 @@ PanelWindow {
 	readonly property int bottomReserve: 5 * Theme.barHeight
 	readonly property int panelHeight: (screen ? screen.height : 1080) - Theme.barHeight - bottomReserve
 
-	// How far the panel drifts while it fades. Set to panelHeight for a full slide from the bar.
-	readonly property int slideOffset: 24
-
 	// 0 = hidden, 1 = fully open. It is animated, so opening and closing can interrupt each
 	// other and always continue from wherever the panel currently is, instead of jumping.
-	property real progress: open ? 1 : 0
+	property real progress: open && ready ? 1 : 0
+
+	// The window is mapped a little after `open` turns true. Animating straight away would
+	// play most of the unroll before anything is on screen, so wait for the window first.
+	property bool ready: false
+
+	Timer {
+		interval: 50
+		running: panel.open && panel.backingWindowVisible && !panel.ready
+		onTriggered: panel.ready = true
+	}
+
+	onShownChanged: if (!shown) ready = false
 
 	Behavior on progress {
 		NumberAnimation {
-			duration: panel.open ? 260 : 180
-			easing.type: panel.open ? Easing.OutCubic : Easing.InCubic
+			duration: panel.open ? 400 : 260
+			// Even start and finish, so the downward travel is easy to see
+			easing.type: Easing.InOutCubic
 		}
 	}
 
@@ -76,19 +88,10 @@ PanelWindow {
 	Item {
 		id: body
 		width: panel.implicitWidth
-		height: panel.panelHeight
+		// Unrolls downward from the bar, and rolls back up into it
+		height: Math.round(panel.panelHeight * panel.progress)
 
-		// Fade, drift down and grow slightly from the top right corner
-		opacity: panel.progress
-		y: (1 - panel.progress) * -panel.slideOffset
-		scale: 0.97 + 0.03 * panel.progress
-		transformOrigin: Item.TopRight
-
-		// Flatten the panel into one texture while it animates, so overlapping parts
-		// fade as one surface instead of showing through each other
-		layer.enabled: panel.progress > 0 && panel.progress < 1
-		layer.smooth: true
-
+		// Follows the unrolled height, so the bottom edge and border travel with it
 		Rectangle {
 			anchors.fill: parent
 			radius: Theme.radius + 4
@@ -97,28 +100,38 @@ PanelWindow {
 			border.width: 1
 		}
 
-		ColumnLayout {
-			anchors.fill: parent
-			anchors.margins: 10
-			spacing: 8
+		// Window onto the contents, which stay still while it opens over them
+		Item {
+			x: 10
+			y: 10
+			width: body.width - 20
+			height: Math.max(0, body.height - 20)
+			clip: panel.progress < 1
 
-			ProfileSection {
-				Layout.fillWidth: true
-			}
+			ColumnLayout {
+				width: parent.width
+				// Always full height, so the sections don't squash during the animation
+				height: panel.panelHeight - 20
+				spacing: 8
 
-			ToolsSection {
-				idle: panel.idle
-				onScreenshotRequested: {
-					panel.screenshotPending = true;
-					panel.open = false;
+				ProfileSection {
+					Layout.fillWidth: true
 				}
-				Layout.fillWidth: true
-			}
 
-			NotificationsSection {
-				notifications: panel.notifications
-				Layout.fillWidth: true
-				Layout.fillHeight: true
+				ToolsSection {
+					idle: panel.idle
+					onScreenshotRequested: {
+						panel.screenshotPending = true;
+						panel.open = false;
+					}
+					Layout.fillWidth: true
+				}
+
+				NotificationsSection {
+					notifications: panel.notifications
+					Layout.fillWidth: true
+					Layout.fillHeight: true
+				}
 			}
 		}
 	}

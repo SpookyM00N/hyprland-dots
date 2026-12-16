@@ -6,12 +6,14 @@ import "Bar"
 import "Notifications"
 import "Panel"
 import "Panel/Tools"
+import "Logout"
 
 ShellRoot {
 	Bar {
 		id: bar
 		notifications: notifications
 		onNotificationsClicked: panel.open = !panel.open
+		onLogoutClicked: logout.open = !logout.open
 	}
 
 	Notifications {
@@ -27,6 +29,10 @@ ShellRoot {
 		id: panel
 		notifications: notifications
 		idle: idle
+	}
+
+	LogoutMenu {
+		id: logout
 	}
 
 	HyprlandFocusGrab {
