@@ -15,6 +15,7 @@ PanelSection {
 
 	// Idle inhibitor, owned by the shell and passed in by the panel
 	required property var idle
+	required property var brightness
 
 	// Asks the panel to hide and then take a screenshot, so the panel is not in the picture
 	signal screenshotRequested()
@@ -27,11 +28,6 @@ PanelSection {
 	// Reading mode, through hyprsunset
 	Reading {
 		id: reading
-	}
-
-	// Screen brightness, driven by the slider below and saved between restarts
-	Brightness {
-		id: brightness
 	}
 
 	// Whether a button's action is currently on

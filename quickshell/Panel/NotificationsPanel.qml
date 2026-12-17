@@ -13,6 +13,7 @@ PanelWindow {
 	property bool open: false
 	required property var notifications
 	required property var idle
+	required property var brightness
 
 	// Space left free below the panel, in bar heights
 	readonly property int bottomReserve: 5 * Theme.barHeight
@@ -120,6 +121,7 @@ PanelWindow {
 
 				ToolsSection {
 					idle: panel.idle
+					brightness: panel.brightness
 					onScreenshotRequested: {
 						panel.screenshotPending = true;
 						panel.open = false;

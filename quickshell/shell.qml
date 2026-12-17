@@ -6,6 +6,7 @@ import "Bar"
 import "Notifications"
 import "Panel"
 import "Panel/Tools"
+import "Osd"
 import "Logout"
 
 ShellRoot {
@@ -29,6 +30,7 @@ ShellRoot {
 		id: panel
 		notifications: notifications
 		idle: idle
+		brightness:brightness
 	}
 
 	LogoutMenu {
@@ -55,5 +57,13 @@ ShellRoot {
 	IdleInhibit {
 		id: idle
 		window: idleAnchor
+	}
+
+	Brightness {
+		id: brightness
+	}
+
+	Osd {
+		brightness: brightness
 	}
 }

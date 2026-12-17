@@ -216,9 +216,15 @@ PanelWindow {
 						id: taskArea
 						host: bar
 						text: modelData.title || modelData.appId
-						acceptedButtons: Qt.LeftButton
+						acceptedButtons: Qt.LeftButton | Qt.RightButton
 						anchors.fill: parent
-						onClicked: modelData.activate()
+						// Left click: focus the window. Right click: focus it and toggle
+						// fullscreen, so it's immediately visible full-screen either way,
+						// and right-clicking again restores it.
+						onClicked: (mouse) => {
+							modelData.activate();
+							if (mouse.button === Qt.RightButton) modelData.fullscreen = !modelData.fullscreen;
+						}
 
 						onWheel: (wheel) => {
 							if (wheel.angleDelta.y > 0) bar.moveWindow(index, index - 1);
