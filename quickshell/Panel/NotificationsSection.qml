@@ -75,7 +75,8 @@ PanelSection {
 		const next = {};
 		for (const g of groups) next[g.key] = sameEntries(old[g.key], g) ? old[g.key] : g;
 
-		// Groups that are leaving keep their data until their rows are gone
+		// Groups that have left the service are dropped here. Their delegates keep
+		// their last known data (see lastGroup) until their animations finish.
 		groupMap = Object.assign({}, old, next);
 
 		for (let i = groupModel.count - 1; i >= 0; i--)
@@ -283,8 +284,15 @@ PanelSection {
 			id: groupItem
 			required property string gkey
 
-			// This group's data, from groupMap
-			property var group: section.groupMap[gkey]
+			// This group's live data. It becomes undefined once the service drops the group,
+			// but the delegate may still be animating, so the last known value is kept as a fallback.
+			property var liveGroup: section.groupMap[gkey]
+			property var lastGroup: section.groupMap[gkey] ?? ({ appName: "", entries: [] })
+			readonly property var group: liveGroup ?? lastGroup
+
+			onLiveGroupChanged: {
+				if (liveGroup) lastGroup = liveGroup;
+			}
 
 			// Runs 1 to 0 when the last entry of the group is dismissed
 			property real collapse: 1

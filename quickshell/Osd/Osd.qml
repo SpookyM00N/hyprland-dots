@@ -34,7 +34,7 @@ PanelWindow {
 	readonly property string glyphPause: "\uf04c"
 	readonly property string glyphPrevious: "\uf048"
 	readonly property string glyphNext: "\uf051"
-
+	readonly property string symbolFont: "CaskaydiaCove Nerd Font Propo ExtraBold"
 	// The skip icon to show until the track change arrives; empty when none is pending
 	property string skipGlyph: ""
 
@@ -243,7 +243,7 @@ PanelWindow {
 			anchors.verticalCenter: parent.verticalCenter
 			text: osd.glyph
 			color: Theme.accent
-			font.family: Theme.symbolFont
+			font.family: osd.symbolFont
 			font.pixelSize: 26
 			renderType: Text.QtRendering
 		}

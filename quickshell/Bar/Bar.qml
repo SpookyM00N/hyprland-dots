@@ -247,12 +247,8 @@ PanelWindow {
 			Capsule {
 				id: clockCapsule
 
-				Text {
-					text: Qt.formatDateTime(clock.date, "hh:mm AP")
-					color: Theme.text
-					font.family: Theme.font
-					font.pixelSize: 15
-					renderType: Text.NativeRendering
+				DigitalClock {
+					time: clock.date
 				}
 			}
 
