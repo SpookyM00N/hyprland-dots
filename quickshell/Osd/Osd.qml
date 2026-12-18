@@ -47,7 +47,7 @@ PanelWindow {
 		bottom: true
 	}
 	margins {
-		bottom: 80
+		bottom: 170
 	}
 
 	implicitWidth: osd.showBar ? 260 : 340
@@ -182,7 +182,7 @@ PanelWindow {
 		const title = p.trackTitle || "Unknown title";
 		const icon = skipGlyph !== "" ? skipGlyph : (p.isPlaying ? glyphPlay : glyphPause);
 		skipGlyph = "";
-		present(icon, (p.isPlaying ? "Playing: " : "Paused: ") + title, 0, false);
+		present(icon, title, 0, false);
 	}
 
 	// Keybinds reach these through: qs ipc call osd <name>

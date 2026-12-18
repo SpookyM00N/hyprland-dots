@@ -242,26 +242,35 @@ PanelSection {
 		}
 	}
 
-	// Brightness icon, to the left of the slider
-	Text {
+	// Brightness icon, to the left of the slider. It sits in a fixed slot, so the slider doesn't
+	// shift when the icon changes, and it is inset by the same padding as the buttons' faces.
+	Item {
 		id: brightnessIcon
-		x: 0
+		x: tools.shadowPad
 		y: brightnessSlider.y + (brightnessSlider.height - height) / 2
-		text: reading.active ? "\uF2C9" : "\uF185"
-		color: Theme.accent
-		font.family: Theme.font
-		font.pixelSize: 22
-		renderType: Text.NativeRendering
+		width: 28
+		height: 28
+
+		// The thermometer replaces the brightness icon while reading mode is on
+		Text {
+			anchors.centerIn: parent
+			text: reading.active ? "\uF2C9" : "\uf522"
+			color: Theme.accent
+			font.family: Theme.font
+			font.pixelSize: 24
+			renderType: Text.QtRendering
+		}
 	}
 
 	// Brightness slider, below the rows. Styled after the Material 3 expressive slider:
-	// a rounded track, a thin tall handle with a gap on each side, and a stop dot at the end.
+	// two rounded tracks with a thin tall handle between them and a gap on each side, and a
+	// stop dot at the end. Its edges line up with the buttons' faces above.
 	// Dragging or scrolling sets the screen brightness, which is saved and restored on restart.
 	Item {
 		id: brightnessSlider
 		y: rowsColumn.y + rowsColumn.height + 12
-		x: brightnessIcon.width + 12
-		width: parent.width - x
+		x: brightnessIcon.x + brightnessIcon.width + 12
+		width: parent.width - x - tools.shadowPad
 		height: handleHeight
 
 		// Value from 0 to 1: brightness normally, colour temperature while reading mode is on
@@ -272,6 +281,10 @@ PanelSection {
 		readonly property int handleHeight: 40
 		readonly property int gap: 4
 		readonly property real travel: width - handleWidth
+
+		// Corner radii: rounded at the outer ends, nearly square where a track meets the handle
+		readonly property real outerRadius: trackHeight / 4
+		readonly property real innerRadius: 2
 
 		// Handle position. It glides when the value jumps (switching between brightness and
 		// colour temperature, or a scroll step), but follows the pointer exactly while dragging.
@@ -294,46 +307,43 @@ PanelSection {
 			setValue((mouseX - handleWidth / 2) / travel);
 		}
 
-		// Inactive track: the full length, so both ends are always rounded
+		// Active track: from the left end up to the gap before the handle
 		Rectangle {
-			id: inactiveTrack
 			x: 0
 			y: (brightnessSlider.height - height) / 2
-			width: brightnessSlider.width
+			width: Math.max(0, brightnessSlider.handleX - brightnessSlider.gap)
 			height: brightnessSlider.trackHeight
-			radius: height / 4
-			color: Theme.capsule
+			visible: width > 0
+			color: Theme.accent
+			topLeftRadius: brightnessSlider.outerRadius
+			bottomLeftRadius: brightnessSlider.outerRadius
+			topRightRadius: brightnessSlider.innerRadius
+			bottomRightRadius: brightnessSlider.innerRadius
+		}
 
-			// Stop dot at the far end
+		// Inactive track: from the gap after the handle to the right end
+		Rectangle {
+			id: inactiveTrack
+			x: brightnessSlider.handleX + brightnessSlider.handleWidth + brightnessSlider.gap
+			y: (brightnessSlider.height - height) / 2
+			width: Math.max(0, brightnessSlider.width - x)
+			height: brightnessSlider.trackHeight
+			visible: width > 0
+			color: Theme.capsule
+			topLeftRadius: brightnessSlider.innerRadius
+			bottomLeftRadius: brightnessSlider.innerRadius
+			topRightRadius: brightnessSlider.outerRadius
+			bottomRightRadius: brightnessSlider.outerRadius
+
+			// Stop dot at the far end, hidden when the track is too short to hold it
 			Rectangle {
-				visible: brightnessSlider.value < 1
+				visible: parent.width >= 20
 				x: parent.width - width - 6
 				y: (parent.height - height) / 2
 				width: 4
 				height: 4
 				radius: 2
 				color: Theme.text
-			}
-		}
-
-		// Active track: a clip up to the handle, with a full-length rounded fill inside.
-		// The clip cuts the inner end square, and the fill's rounding is never reduced,
-		// so the track stays round at 0 and 100.
-		Item {
-			id: activeClip
-			x: 0
-			y: (brightnessSlider.height - height) / 2
-			width: Math.max(0, brightnessSlider.handleX - brightnessSlider.gap)
-			height: brightnessSlider.trackHeight
-			clip: true
-
-			Rectangle {
-				x: 0
-				y: 0
-				width: brightnessSlider.width
-				height: brightnessSlider.trackHeight
-				radius: height / 4
-				color: Theme.accent
 			}
 		}
 

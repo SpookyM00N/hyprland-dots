@@ -256,7 +256,7 @@ PanelWindow {
 		y: menu.height - (menu.panelHeight + Theme.gap) * menu.progress
 		width: menu.panelWidth
 		height: menu.panelHeight
-		radius: Theme.radius + 4
+		radius: Theme.radius * 6
 		color: Theme.base
 		border.color: Theme.capsule
 		border.width: 0.5
@@ -270,6 +270,7 @@ PanelWindow {
 		PanelSection {
 			anchors.fill: parent
 			anchors.margins: menu.sectionMargin
+			radius: Theme.radius * 6
 
 			Row {
 				anchors.horizontalCenter: parent.horizontalCenter
