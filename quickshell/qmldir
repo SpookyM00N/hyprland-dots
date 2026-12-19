@@ -8,3 +8,4 @@ Audio 1.0 Bar/Audio.qml
 TooltipArea 1.0 Components/TooltipArea.qml
 
 PanelSection 1.0 Components/PanelSection.qml
+PanelHost 1.0 Components/PanelHost.qml

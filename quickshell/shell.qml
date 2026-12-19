@@ -8,29 +8,33 @@ import "Panel"
 import "Panel/Tools"
 import "Osd"
 import "Logout"
+import "Clipboard"
+import "Components"
 
 ShellRoot {
 	Bar {
 		id: bar
 		notifications: notifications
-		onNotificationsClicked: panel.open = !panel.open
+		onNotificationsClicked: host.show("notifications")
 		onLogoutClicked: logout.open = !logout.open
+		onClipboardClicked: host.show("clipboard")
 	}
 
 	Notifications {
 		id: notifications
-		popupsSuppressed: panel.open
+		popupsSuppressed: host.open
 	}
 
 	NotificationPopups {
 		service: notifications
 	}
 
-	NotificationsPanel {
-		id: panel
+	// One window for the notifications and clipboard panels
+	PanelHost {
+		id: host
 		notifications: notifications
 		idle: idle
-		brightness:brightness
+		brightness: brightness
 	}
 
 	LogoutMenu {
@@ -38,12 +42,12 @@ ShellRoot {
 	}
 
 	HyprlandFocusGrab {
-		windows: [panel, bar]
-		active: panel.open
-		onCleared: panel.open = false
+		windows: [host, bar]
+		active: host.open
+		onCleared: host.hide()
 	}
 
-	PanelWindow{
+	PanelWindow {
 		id: idleAnchor
 		anchors {
 			bottom: true

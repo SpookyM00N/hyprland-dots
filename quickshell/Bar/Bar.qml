@@ -14,6 +14,9 @@ PanelWindow {
 	// notification button click signal;
 	signal notificationsClicked()
 	signal logoutClicked()
+
+	// Emitted when the clipboard button is clicked; shell.qml toggles the clipboard panel
+	signal clipboardClicked()
 	property var notifications: null
 
 	anchors {
@@ -425,6 +428,33 @@ PanelWindow {
 					}
 				}
 			}
+			// Clipboard button: opens the clipboard panel
+			Item {
+				Layout.alignment: Qt.AlignVCenter
+				implicitWidth: clipWidget.implicitWidth
+				implicitHeight: clipWidget.implicitHeight
+
+				Text {
+					id: clipWidget
+					text: "\uF0EA"
+					color: Theme.text
+					font.family: Theme.font
+					font.pixelSize: Theme.symbolSize
+					renderType: Text.NativeRendering
+				}
+
+				MouseArea {
+					id: clipArea
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					onEntered: Tooltips.show(bar, clipArea, "Clipboard")
+					onExited: Tooltips.hide(clipArea)
+					Component.onDestruction: Tooltips.hide(clipArea)
+					onClicked: bar.clipboardClicked()
+				}
+			}
+
 			// Notifications button: bell, bell-slash when muted, with a dot when
 			// notifications are waiting in the panel
 			Item {
