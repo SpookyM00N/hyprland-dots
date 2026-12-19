@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import ".."
 
@@ -181,21 +181,12 @@ PanelWindow {
 		id: activity
 	}
 
-	// Keybinds, for example: qs ipc call logout toggle
-	IpcHandler {
-		target: "logout"
-
-		function toggle(): void {
-			menu.open = !menu.open;
-		}
-
-		function show(): void {
-			menu.open = true;
-		}
-
-		function hide(): void {
-			menu.open = false;
-		}
+	// Hyprland global shortcut. Bind it in the Hyprland config, for example:
+	//   hl.bind("SUPER + SHIFT + E", hl.dsp.global("quickshell:logout"))
+	GlobalShortcut {
+		name: "logout"
+		description: "Toggle the logout menu"
+		onPressed: menu.open = !menu.open
 	}
 
 	// ---- Contents ----

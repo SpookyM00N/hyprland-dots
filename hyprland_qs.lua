@@ -190,7 +190,7 @@ hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + F", hl.dsp.exec_cmd("firefox"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
 
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call clipboard toggle"))
+hl.bind(mainMod .. " + V", hl.dsp.global("quickshell:clipboard"))
 
 hl.bind("F11", hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("killall -9 waybar ; waybar &"))
@@ -226,22 +226,25 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 --- Laptop multimedia keys for volume and LCD brightness ---
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("qs ipc call osd volumeUp"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("qs ipc call osd volumeDown"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("qs ipc call osd volumeMute"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.global("osd:volume-up"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.global("osd:volume-down"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.global("osd:volume-mute"), { locked = true, repeating = true })
 
 --- Brightness Control ---
-hl.bind("F6", hl.dsp.exec_cmd("qs ipc call osd brightnessUp"), { locked = true, repeating = true })
-hl.bind("F5", hl.dsp.exec_cmd("qs ipc call osd brightnessDown"), { locked = true, repeating = true })
+hl.bind("F6", hl.dsp.global("osd:brightness-up"), { locked = true, repeating = true })
+hl.bind("F5", hl.dsp.global("osd:brightness-down"), { locked = true, repeating = true })
 
 --- Requires playerctl ---
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("qs ipc call osd mediaNext"), { locked = true })
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("qs ipc call osd mediaPlayPause"), { locked = true })
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("qs ipc call osd mediaPrevious"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.global("osd:media-next"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.global("osd:media-play-pause"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.global("osd:media-previous"), { locked = true })
 
 --- ScreenShot Keybinds Requires hyprshot and hyprpicker ---
 hl.bind("Print", hl.dsp.exec_cmd("killall hyprshot|| hyprshot -zm output"))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd("killall hyprshot || hyprshot -zm region"))
+
+--- LOGOUT MENU ---
+hl.bind("ALT_L + F4", hl.dsp.global("quickshell:logout"))
 
 --- WINDOWS AND WORKSPACES ---
 

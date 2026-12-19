@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import ".."
 import "../Panel"
@@ -10,7 +10,8 @@ import "../Clipboard"
 // between them morphs a single shared shape: its height animates to the new panel's height, and
 // the contents cross-fade.
 //
-// Open it with toggle("notifications") or toggle("clipboard"). Opening the panel that is already
+// Open it with toggle("notifications") or toggle("clipboard"), or with the global shortcuts
+// below. Opening the panel that is already
 // open closes it, and Escape or hide() closes it too.
 PanelWindow {
 	id: host
@@ -155,38 +156,22 @@ PanelWindow {
 		}
 	}
 
-	// ---- IPC, for Hyprland keybinds: qs ipc call clipboard toggle ----
+	// ---- Keybinds ----
+	// Hyprland global shortcuts. Bind them in the Hyprland config, for example:
+	//   hl.bind("SUPER + V", hl.dsp.global("quickshell:clipboard"))
+	//   hl.bind("SUPER + N", hl.dsp.global("quickshell:notifications"))
+	// Each one toggles its panel, and opening one while the other is open switches to it.
 
-	IpcHandler {
-		target: "clipboard"
-
-		function toggle(): void {
-			host.toggle("clipboard");
-		}
-
-		function show(): void {
-			host.openPanel("clipboard");
-		}
-
-		function hide(): void {
-			host.hide();
-		}
+	GlobalShortcut {
+		name: "clipboard"
+		description: "Toggle the clipboard panel"
+		onPressed: host.toggle("clipboard")
 	}
 
-	IpcHandler {
-		target: "notifications"
-
-		function toggle(): void {
-			host.toggle("notifications");
-		}
-
-		function show(): void {
-			host.openPanel("notifications");
-		}
-
-		function hide(): void {
-			host.hide();
-		}
+	GlobalShortcut {
+		name: "notifications"
+		description: "Toggle the notifications panel"
+		onPressed: host.toggle("notifications")
 	}
 
 	// ---- Contents ----

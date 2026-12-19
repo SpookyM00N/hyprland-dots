@@ -1,12 +1,14 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import "../Bar"
 import ".."
 
-// On-screen display for volume, brightness and media. Keybinds call it through IPC: it
-// changes the value and shows the result. Volume uses the same Audio service as the bar.
+// On-screen display for volume, brightness and media. Keybinds are Hyprland global shortcuts
+// registered as osd:<name>: each one changes the value and shows the result. Volume uses the
+// same Audio service as the bar.
 // Brightness uses the shared Brightness object, so the panel's slider stays in step.
 // Media shows the active player's track and whether it is playing.
 PanelWindow {
@@ -185,41 +187,61 @@ PanelWindow {
 		present(icon, title, 0, false);
 	}
 
-	// Keybinds reach these through: qs ipc call osd <name>
-	IpcHandler {
-		target: "osd"
+	// Hyprland global shortcuts. Bind them with: global, osd:<name>
+	GlobalShortcut {
+		appid: "osd"
+		name: "volume-up"
+		description: "Volume up"
+		onPressed: osd.volumeUp()
+	}
 
-		function volumeUp(): void {
-			osd.volumeUp();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "volume-down"
+		description: "Volume down"
+		onPressed: osd.volumeDown()
+	}
 
-		function volumeDown(): void {
-			osd.volumeDown();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "volume-mute"
+		description: "Toggle mute"
+		onPressed: osd.volumeMute()
+	}
 
-		function volumeMute(): void {
-			osd.volumeMute();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "brightness-up"
+		description: "Brightness up"
+		onPressed: osd.brightnessUp()
+	}
 
-		function brightnessUp(): void {
-			osd.brightnessUp();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "brightness-down"
+		description: "Brightness down"
+		onPressed: osd.brightnessDown()
+	}
 
-		function brightnessDown(): void {
-			osd.brightnessDown();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "media-play-pause"
+		description: "Play or pause media"
+		onPressed: osd.mediaPlayPause()
+	}
 
-		function mediaPlayPause(): void {
-			osd.mediaPlayPause();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "media-next"
+		description: "Next track"
+		onPressed: osd.mediaNext()
+	}
 
-		function mediaNext(): void {
-			osd.mediaNext();
-		}
-
-		function mediaPrevious(): void {
-			osd.mediaPrevious();
-		}
+	GlobalShortcut {
+		appid: "osd"
+		name: "media-previous"
+		description: "Previous track"
+		onPressed: osd.mediaPrevious()
 	}
 
 	// The display: an icon on the left and, for volume and brightness, a thick level bar on the right.
