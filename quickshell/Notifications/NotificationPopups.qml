@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import ".."
 
 // Popup stack in the top-right corner. Each toast is a NotificationCard that
@@ -7,6 +8,7 @@ import ".."
 PanelWindow {
 	id: popups
 
+	WlrLayershell.namespace : "quickshell:notifcard"
 	// Set from shell.qml
 	required property var service
 

@@ -11,7 +11,7 @@ import "../Components"
 Rectangle {
 	id: profile
 	radius: Theme.radius * 4
-	color: Theme.mantle
+	color: Theme.mantleFill
 	border.width: 0.5
 	border.color: Theme.capsule
 

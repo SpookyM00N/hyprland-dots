@@ -195,7 +195,7 @@ PanelWindow {
 		Rectangle {
 			anchors.fill: parent
 			radius: Theme.radius + 4
-			color: Theme.base
+			color: Theme.baseFill
 			border.color: Theme.accent
 			border.width: 1
 		}

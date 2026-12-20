@@ -37,7 +37,7 @@ PanelWindow {
 	Rectangle {
 		anchors.fill: parent
 		radius: Theme.radius + 4
-		color: Theme.base
+		color: Theme.baseFill
 	}
 
 	// Taskbar icons ordering for open apps  

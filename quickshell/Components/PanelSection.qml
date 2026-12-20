@@ -14,7 +14,7 @@ Rectangle {
 	implicitHeight: layout.implicitHeight + 20
 
 	radius: Theme.radius + 4
-	color: Theme.mantle
+	color: Theme.mantleFill
 
 	ColumnLayout {
 		id: layout

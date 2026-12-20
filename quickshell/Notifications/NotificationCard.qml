@@ -82,7 +82,7 @@ Rectangle {
 	implicitHeight: Math.max(content.implicitHeight, iconSize) + 2 * padding
 	height: implicitHeight
 	radius: Theme.radius + 4
-	color: Theme.base
+	color: Theme.baseFill
 	border.color: Theme.capsule
 	border.width: 1
 
