@@ -13,7 +13,7 @@ Rectangle {
 	signal activated()
 
 	radius: 28
-	color: focused ? Theme.accent : Theme.base
+	color: focused ? Theme.accent : Theme.capsuleFill
 
 	Behavior on width {
 		NumberAnimation {

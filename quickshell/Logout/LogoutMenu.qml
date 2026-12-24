@@ -11,6 +11,8 @@ import ".."
 PanelWindow {
 	id: menu
 
+	WlrLayershell.namespace: "quickshell:Logout"
+
 	// ---- State ----
 
 	// Opened and closed from the owner
@@ -232,7 +234,7 @@ PanelWindow {
 	// Dimming overlay. Clicking it closes the menu.
 	Rectangle {
 		anchors.fill: parent
-		color: "#000000"
+		color: "transparent"
 		opacity: 0.5 * menu.progress
 
 		MouseArea {
@@ -248,7 +250,7 @@ PanelWindow {
 		width: menu.panelWidth
 		height: menu.panelHeight
 		radius: Theme.radius * 6
-		color: Theme.base
+		color: Theme.baseFill
 		border.color: Theme.capsule
 		border.width: 0.5
 

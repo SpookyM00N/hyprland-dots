@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Mpris
+import Quickshell.Wayland
 import "../Bar"
 import ".."
 
@@ -13,6 +14,10 @@ import ".."
 // Media shows the active player's track and whether it is playing.
 PanelWindow {
 	id: osd
+
+	WlrLayershell.namespace: "quickshell:osd"
+	// Overlay sits above fullscreen windows, so the OSD is never hidden behind them
+	WlrLayershell.layer: WlrLayer.Overlay
 
 	// The shared brightness object, set from shell.qml
 	required property var brightness
@@ -250,7 +255,7 @@ PanelWindow {
 		id: body
 		anchors.fill: parent
 		radius: Theme.radius + 6
-		color: Theme.base
+		color: Theme.baseFill
 		border.width: 0
 		opacity: osd.shown ? 1 : 0
 
