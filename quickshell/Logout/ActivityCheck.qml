@@ -8,6 +8,9 @@ Process {
 
 	property var warnings: []
 
+	// When the last check finished, in milliseconds
+	property double checkedAt: 0
+
 	// Thresholds, in KB per second
 	readonly property int networkLimit: 2000
 	readonly property int diskLimit: 20000
@@ -46,7 +49,18 @@ Process {
 
 	command: ["timeout", "6", "bash", "-c", script, "activity-check", String(networkLimit), String(diskLimit)]
 
+	// A check that fails or times out must not look like "nothing is running"
+	onExited: (exitCode) => {
+		checkedAt = Date.now();
+		if (exitCode !== 0)
+			warnings = ["Couldn't check for running work"];
+	}
+
 	stdout: StdioCollector {
-		onStreamFinished: check.warnings = text.split("\n").filter(line => line !== "")
+		onStreamFinished: {
+			const found = text.split("\n").filter(line => line !== "");
+			if (found.length > 0)
+				check.warnings = found;
+		}
 	}
 }

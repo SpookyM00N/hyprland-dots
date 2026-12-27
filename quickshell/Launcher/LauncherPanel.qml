@@ -8,7 +8,8 @@ import "../Components"
 
 // App launcher at the top centre of the screen.
 // Type to search. Arrows, Tab or scroll move the selection; Enter or a click opens it.
-// Ctrl+arrows move the text cursor. Escape or a click outside closes the launcher.
+// Ctrl+arrows move the text cursor. Right-click or Ctrl+P pins an app to the front.
+// Escape or a click outside closes the launcher.
 PanelWindow {
 	id: panel
 
@@ -20,8 +21,11 @@ PanelWindow {
 	readonly property int gridColumns: 5
 	readonly property int maxRows: 2
 
-	readonly property int openDuration: 400
-	readonly property int closeDuration: 260
+	// Material 3 emphasized motion: slow to settle when entering, quick when leaving
+	readonly property int openDuration: 500
+	readonly property int closeDuration: 350
+	readonly property var enterCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+	readonly property var exitCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
 	readonly property int resizeDuration: 200
 
 	// ---- Sizes ----
@@ -57,14 +61,17 @@ PanelWindow {
 	readonly property var results: filterApps(searchIndex, search.text)
 	property var usage: ({})     // launch count for each desktop entry id
 	property real wheelTotal: 0
+	property var pins: []        // ids of pinned apps
+	property string keepSelected: "" // app to stay on after the list is re-sorted
 
 	onResultsChanged: Qt.callLater(resetSelection)
 
 	// ---- Search ----
 
-	// Most launched first, then by name
+	// Pinned first, then most launched, then by name
 	function compareApps(a, b) {
-		return (usage[b.id] || 0) - (usage[a.id] || 0) || a.name.localeCompare(b.name);
+		return (pins.includes(b.id) - pins.includes(a.id))
+			|| (usage[b.id] || 0) - (usage[a.id] || 0) || a.name.localeCompare(b.name);
 	}
 
 	// Lower-cases the text once, so typing does not repeat the work
@@ -109,8 +116,19 @@ PanelWindow {
 	}
 
 	function resetSelection() {
-		grid.currentIndex = 0;
-		grid.positionViewAtBeginning();
+		const kept = results.findIndex(entry => entry.id === keepSelected);
+		keepSelected = "";
+		grid.currentIndex = Math.max(0, kept);
+		if (kept < 0)
+			grid.positionViewAtBeginning();
+	}
+
+	function togglePin(entry) {
+		if (!entry) return;
+		pins = pins.includes(entry.id) ? pins.filter(id => id !== entry.id) : [...pins, entry.id];
+		pinsFile.setText(JSON.stringify(pins));
+		keepSelected = entry.id;
+		searchIndex = buildIndex();
 	}
 
 	function launch(entry) {
@@ -175,7 +193,8 @@ PanelWindow {
 	Behavior on progress {
 		NumberAnimation {
 			duration: panel.open ? panel.openDuration : panel.closeDuration
-			easing.type: Easing.InOutCubic
+			easing.type: Easing.BezierSpline
+			easing.bezierCurve: panel.open ? panel.enterCurve : panel.exitCurve
 		}
 	}
 
@@ -216,6 +235,20 @@ PanelWindow {
 				panel.usage = JSON.parse(text());
 			} catch (e) {
 				console.warn("launcher: could not read usage counts:", e);
+			}
+		}
+	}
+
+	FileView {
+		id: pinsFile
+		path: Quickshell.statePath("launcher-pins.json")
+		blockLoading: true
+		printErrors: false // the file does not exist before the first pin
+		onLoaded: {
+			try {
+				panel.pins = JSON.parse(text());
+			} catch (e) {
+				console.warn("launcher: could not read pinned apps:", e);
 			}
 		}
 	}
@@ -267,7 +300,7 @@ PanelWindow {
 				anchors.left: searchIcon.right
 				anchors.leftMargin: panel.px(10)
 				anchors.right: parent.right
-				anchors.rightMargin: panel.px(14)
+				anchors.rightMargin: panel.px(40)
 				anchors.verticalCenter: parent.verticalCenter
 				color: Theme.text
 				selectionColor: Qt.alpha(Theme.accent, 0.4)
@@ -278,6 +311,12 @@ PanelWindow {
 				clip: true
 
 				Keys.onPressed: (event) => {
+					if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
+						panel.togglePin(panel.results[grid.currentIndex]);
+						event.accepted = true;
+						return;
+					}
+
 					// Modified arrows are left to the text field
 					if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)
 							&& event.key !== Qt.Key_Backtab)
@@ -302,6 +341,13 @@ PanelWindow {
 					case Qt.Key_Backtab:
 						panel.select(grid.currentIndex - 1);
 						break;
+					case Qt.Key_PageUp:
+						panel.select(Math.max(0, grid.currentIndex - panel.gridColumns * panel.visibleRows));
+						break;
+					case Qt.Key_PageDown:
+						panel.select(Math.min(panel.results.length - 1,
+							grid.currentIndex + panel.gridColumns * panel.visibleRows));
+						break;
 					case Qt.Key_Return:
 					case Qt.Key_Enter:
 						panel.launch(panel.results[grid.currentIndex]);
@@ -323,6 +369,34 @@ PanelWindow {
 				text: "Search apps"
 				color: Qt.alpha(Theme.text, 0.6)
 				font: search.font
+			}
+
+			// Trailing button: empties the search
+			Rectangle {
+				anchors.right: parent.right
+				anchors.rightMargin: panel.px(6)
+				anchors.verticalCenter: parent.verticalCenter
+				width: panel.px(28)
+				height: width
+				radius: panel.innerRadius
+				visible: search.text !== ""
+				color: Qt.alpha(Theme.text, clearArea.pressed ? 0.12 : clearArea.containsMouse ? 0.08 : 0)
+
+				Text {
+					anchors.centerIn: parent
+					text: "\uf00d"
+					color: Theme.text
+					font.family: Theme.font
+					font.pixelSize: panel.px(12)
+				}
+
+				MouseArea {
+					id: clearArea
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					onClicked: search.text = ""
+				}
 			}
 		}
 
@@ -367,13 +441,29 @@ PanelWindow {
 						anchors.fill: parent
 						anchors.margins: panel.px(4)
 						radius: panel.innerRadius
-						color: Qt.alpha("black", 0.12)
-						opacity: mouse.pressed ? 1 : 0
+						// Material state layer: faint on hover, stronger on press. Hover never
+						// moves the selection.
+						color: tile.selected ? Theme.base : Theme.text
+						opacity: mouse.pressed ? 0.12 : mouse.containsMouse ? 0.08 : 0
 						Behavior on opacity { NumberAnimation { duration: 100 } }
+					}
+
+					// Pin marker
+					Text {
+						anchors.top: parent.top
+						anchors.right: parent.right
+						anchors.margins: panel.px(12)
+						visible: panel.pins.includes(tile.modelData.id)
+						text: "\uf08d"
+						color: tile.selected ? Theme.base : Theme.accent
+						font.family: Theme.font
+						font.pixelSize: panel.px(10)
 					}
 
 					Column {
 						anchors.centerIn: parent
+						scale: mouse.pressed ? 0.95 : 1
+						Behavior on scale { NumberAnimation { duration: 90 } }
 						width: parent.width - panel.px(20)
 						spacing: panel.px(8)
 
@@ -415,6 +505,7 @@ PanelWindow {
 							color: tile.selected ? Theme.base : Theme.text
 							font.family: Theme.font
 							font.pixelSize: panel.px(13)
+							font.weight: Font.Medium
 							elide: Text.ElideRight
 							textFormat: Text.PlainText
 						}
@@ -423,8 +514,15 @@ PanelWindow {
 					MouseArea {
 						id: mouse
 						anchors.fill: parent
+						hoverEnabled: true
+						acceptedButtons: Qt.LeftButton | Qt.RightButton
 						cursorShape: Qt.PointingHandCursor
-						onClicked: panel.launch(tile.modelData)
+						onClicked: (event) => {
+							if (event.button === Qt.RightButton)
+								panel.togglePin(tile.modelData);
+							else
+								panel.launch(tile.modelData);
+						}
 					}
 				}
 

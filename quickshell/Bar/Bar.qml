@@ -10,7 +10,7 @@ import "../Components"
 PanelWindow {
 	id: bar
 	WlrLayershell.namespace: "quickshell:bar"
-	//HyprlandWindow.opacity: 0.8
+
 	// notification button click signal;
 	signal notificationsClicked()
 	signal logoutClicked()
@@ -146,7 +146,7 @@ PanelWindow {
 				delegate: Rectangle {
 					required property var modelData
 
-					width: modelData.focused ? 40 : 24
+					width: modelData.focused ? 42 : 24
 					height: 22
 					radius: bar.cornerRadius
 					color: modelData.focused ? Theme.accent : workspaceHover.hovered ? bar.hoverLayer : Theme.base
@@ -325,7 +325,7 @@ PanelWindow {
 						anchors.centerIn: parent
 						width: 24
 						height: 24
-						sourceSize: Qt.size(48, 48)
+						sourceSize: Qt.size(24, 24)
 						fillMode: Image.PreserveAspectFit
 						source: modelData.icon
 					}

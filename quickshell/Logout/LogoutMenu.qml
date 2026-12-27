@@ -6,7 +6,8 @@ import ".."
 
 // The logout menu: a dimming overlay below the bar, with a centred panel that slides up from
 // the bottom edge. The actions form a Material carousel where the focused item is widest.
-// Arrows, Tab, the wheel and hovering move the focus. Enter, Space or a click runs the action.
+// Arrows, Tab, the wheel and hovering move the focus. Enter, Space, a click or the action's
+// letter runs it.
 // Actions marked `confirm` must be activated twice.
 PanelWindow {
 	id: menu
@@ -35,31 +36,36 @@ PanelWindow {
 		{
 			icon: "\uf456",
 			label: "Lock",
+			key: "L",
 			confirm: false,
 			command: ["sh", "-c", "pidof hyprlock || hyprlock"]
 		},
 		{
 			icon: "\udb80\udf43",
 			label: "Logout",
+			key: "E",
 			confirm: true,
 			// uwsm sessions have to be stopped through uwsm
-			command: ["sh", "-c", "hyprctl dispatch 'hl.dsp.exit()'"]
+			command: ["sh", "-c", "if uwsm check is-active >/dev/null 2>&1; then uwsm stop; else hyprctl dispatch 'hl.dsp.exit()'; fi"]
 		},
 		{
 			icon: "\u23fb",
 			label: "Shutdown",
+			key: "S",
 			confirm: true,
 			command: ["systemctl", "poweroff"]
 		},
 		{
 			icon: "\uead2",
 			label: "Restart",
+			key: "R",
 			confirm: true,
 			command: ["systemctl", "reboot"]
 		},
 		{
 			icon: "\uf28c",
 			label: "Suspend",
+			key: "U",
 			confirm: false,
 			command: ["systemctl", "suspend"]
 		}
@@ -108,7 +114,8 @@ PanelWindow {
 	}
 
 	function focusAt(index) {
-		currentIndex = Math.max(0, Math.min(actions.length - 1, index));
+		// Wraps around at both ends
+		currentIndex = (index % actions.length + actions.length) % actions.length;
 	}
 
 	function confirmText(label) {
@@ -128,6 +135,9 @@ PanelWindow {
 		const action = actions[index];
 		if (action.confirm && armedIndex !== index) {
 			armedIndex = index;
+			// The result from opening the menu may be out of date by now
+			if (Date.now() - activity.checkedAt > 5000)
+				activity.start();
 			return;
 		}
 
@@ -224,8 +234,14 @@ PanelWindow {
 				if (!event.isAutoRepeat)
 					menu.activate(menu.currentIndex);
 				break;
-			default:
-				return;
+			default: {
+				const letter = event.text.toUpperCase();
+				const index = menu.actions.findIndex(action => action.key === letter);
+				if (index < 0)
+					return;
+				if (!event.isAutoRepeat)
+					menu.activate(index);
+			}
 			}
 			event.accepted = true;
 		}
@@ -283,6 +299,7 @@ PanelWindow {
 						height: menu.carouselHeight
 						focused: distance === 0
 						icon: modelData.icon
+						hotkey: modelData.key
 						label: menu.armedIndex === index ? menu.confirmText(modelData.label) : modelData.label
 
 						onHovered: menu.focusAt(index)

@@ -7,6 +7,7 @@ Rectangle {
 
 	property string icon
 	property string label
+	property string hotkey
 	property bool focused: false
 
 	signal hovered()
@@ -14,12 +15,31 @@ Rectangle {
 
 	radius: 28
 	color: focused ? Theme.accent : Theme.capsuleFill
+	scale: area.pressed ? 0.97 : 1
 
 	Behavior on width {
 		NumberAnimation {
-			duration: 260
+			duration: 220
 			easing.type: Easing.OutCubic
 		}
+	}
+	Behavior on color {
+		ColorAnimation { duration: 120 }
+	}
+	Behavior on scale {
+		NumberAnimation { duration: 90 }
+	}
+
+	// The action's shortcut key
+	Text {
+		anchors.horizontalCenter: parent.horizontalCenter
+		anchors.bottom: parent.bottom
+		anchors.bottomMargin: 14
+		text: item.hotkey
+		color: item.focused ? Theme.base : Theme.text
+		opacity: 0.6
+		font.family: Theme.font
+		font.pixelSize: Theme.fontSize - 2
 	}
 
 	Column {
@@ -51,6 +71,7 @@ Rectangle {
 	}
 
 	MouseArea {
+		id: area
 		anchors.fill: parent
 		hoverEnabled: true
 		cursorShape: Qt.PointingHandCursor
