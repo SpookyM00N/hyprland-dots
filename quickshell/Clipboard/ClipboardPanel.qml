@@ -1,11 +1,13 @@
 import QtQuick
+import Quickshell
 import ".."
 
 // The clipboard content of the panel, drawn inside the shared PanelHost shape. It lists the
 // clipboard history in a section, with a search box. Clicking an entry copies it and closes the
-// panel, and so does Enter, which copies the first match. The x deletes an entry, and the Clear
-// button empties the history after a second press to confirm. Escape clears the search, and
-// closes the panel when the search is already empty.
+// panel, and so does Enter, which copies the selected one. Up, Down, PageUp and PageDown move the
+// selection. The x or Shift+Delete deletes an entry, and the Clear button empties the history
+// after a second press to confirm. Escape clears the search, and closes the panel when the
+// search is already empty.
 Item {
 	id: panel
 
@@ -39,6 +41,36 @@ Item {
 	implicitHeight: 462
 	height: implicitHeight
 
+	// Moves the selection, looping at both ends
+	function move(step) {
+		const count = matches.length;
+		if (count === 0) return;
+		list.currentIndex = ((list.currentIndex + step) % count + count) % count;
+		list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+	}
+
+	function resetSelection() {
+		list.currentIndex = 0;
+		list.positionViewAtBeginning();
+	}
+
+	// Deletes an entry and keeps the selection at the same place in the list
+	function removeEntry(entry) {
+		const index = list.currentIndex;
+		history.remove(entry);
+		list.currentIndex = Math.max(0, Math.min(index, matches.length - 1));
+	}
+
+	onQueryChanged: Qt.callLater(resetSelection)
+
+	// Newly copied entries arrive above the old ones, so select the top once the reload lands
+	property bool awaitingEntries: false
+	onMatchesChanged: {
+		if (!awaitingEntries) return;
+		awaitingEntries = false;
+		Qt.callLater(resetSelection);
+	}
+
 	function focusSearch() {
 		searchInput.forceActiveFocus();
 	}
@@ -54,8 +86,11 @@ Item {
 	onShowingChanged: {
 		searchInput.text = "";
 		clearButton.armed = false;
-		if (showing)
+		if (showing) {
+			resetSelection();
+			awaitingEntries = true;
 			history.reload();
+		}
 	}
 
 	ClipboardHistory {
@@ -73,6 +108,7 @@ Item {
 			height: panel.controlHeight
 
 			Text {
+				id: title
 				anchors.left: parent.left
 				anchors.verticalCenter: parent.verticalCenter
 				text: "Clipboard"
@@ -80,6 +116,17 @@ Item {
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize + 5
 				font.bold: true
+			}
+
+			Text {
+				anchors.left: title.right
+				anchors.leftMargin: 10
+				anchors.baseline: title.baseline
+				text: panel.matches.length + (panel.matches.length === 1 ? " item" : " items")
+				color: Theme.text
+				opacity: 0.6
+				font.family: Theme.font
+				font.pixelSize: Theme.fontSize - 2
 			}
 
 			Rectangle {
@@ -90,9 +137,9 @@ Item {
 
 				anchors.right: parent.right
 				anchors.verticalCenter: parent.verticalCenter
-				width: clearLabel.implicitWidth + 38
+				width: armed ? clearLabel.implicitWidth + 24 : height
 				height: panel.controlHeight
-				radius: Theme.radius * 2
+				radius: Theme.radius
 				color: Theme.capsule
 				border.color: (clearArea.containsMouse || armed) && enabled ? Theme.accent : Theme.capsule
 				border.width: 1
@@ -153,7 +200,7 @@ Item {
 		Rectangle {
 			width: parent.width
 			height: panel.controlHeight
-			radius: Theme.radius * 2
+			radius: Theme.radius
 			color: Theme.capsule
 			border.width: 1
 			border.color: searchInput.activeFocus ? Theme.accent : Theme.capsule
@@ -162,11 +209,21 @@ Item {
 				ColorAnimation { duration: 120 }
 			}
 
+			Text {
+				anchors.left: parent.left
+				anchors.leftMargin: 12
+				anchors.verticalCenter: parent.verticalCenter
+				text: "\ue68f"
+				color: Theme.accent
+				font.family: Theme.font
+				font.pixelSize: 13
+			}
+
 			TextInput {
 				id: searchInput
 				anchors.fill: parent
-				anchors.leftMargin: 14
-				anchors.rightMargin: 14
+				anchors.leftMargin: 36
+				anchors.rightMargin: 34
 				verticalAlignment: TextInput.AlignVCenter
 				clip: true
 				color: Theme.text
@@ -176,8 +233,26 @@ Item {
 				font.pixelSize: Theme.fontSize
 
 				onAccepted: {
-					if (panel.matches.length > 0)
-						panel.copyEntry(panel.matches[0]);
+					const entry = panel.matches[list.currentIndex];
+					if (entry)
+						panel.copyEntry(entry);
+				}
+
+				Keys.onPressed: (event) => {
+					if (event.key === Qt.Key_Up)
+						panel.move(-1);
+					else if (event.key === Qt.Key_Down)
+						panel.move(1);
+					else if (event.key === Qt.Key_PageUp)
+						panel.move(-Math.min(5, list.currentIndex));
+					else if (event.key === Qt.Key_PageDown)
+						panel.move(Math.min(5, panel.matches.length - 1 - list.currentIndex));
+					else if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)
+							&& panel.matches[list.currentIndex])
+						panel.removeEntry(panel.matches[list.currentIndex]);
+					else
+						return;
+					event.accepted = true;
 				}
 
 				Keys.onEscapePressed: {
@@ -197,31 +272,54 @@ Item {
 					font: searchInput.font
 				}
 			}
+
+			// Empties the search box
+			MouseArea {
+				anchors.right: parent.right
+				anchors.verticalCenter: parent.verticalCenter
+				width: 34
+				height: parent.height
+				visible: searchInput.text !== ""
+				cursorShape: Qt.PointingHandCursor
+				onClicked: searchInput.text = ""
+
+				Text {
+					anchors.centerIn: parent
+					text: "\uF00D"
+					color: Theme.text
+					font.family: Theme.font
+					font.pixelSize: 12
+				}
+			}
 		}
 
 		// The history, newest first, inside a section
 		PanelSection {
 			width: parent.width
-			height: parent.height - 2 * (panel.controlHeight + parent.spacing)
+			height: parent.height - 2 * (panel.controlHeight + parent.spacing) - hint.height - parent.spacing
 			fillsHeight: true
-			radius: Theme.radius * 4
+			radius: Theme.radius + 4
 
 			ListView {
+				id: list
 				anchors.fill: parent
 				clip: true
-				spacing: 10
-				model: panel.matches
+				spacing: 8
+				boundsBehavior: Flickable.StopAtBounds
+				model: ScriptModel { values: panel.matches }
 
 				delegate: ClipboardRow {
 					required property var modelData
 					required property int index
 
 					width: ListView.view.width
+					entryId: modelData.id
 					preview: modelData.preview
-					highlighted: index === 0 && panel.query !== ""
+					thumbDir: history.thumbDir
+					selected: ListView.isCurrentItem
 
 					onCopyRequested: panel.copyEntry(modelData)
-					onRemoveRequested: history.remove(modelData)
+					onRemoveRequested: panel.removeEntry(modelData)
 				}
 			}
 
@@ -237,6 +335,18 @@ Item {
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
 			}
+		}
+
+		Text {
+			id: hint
+			width: parent.width
+			horizontalAlignment: Text.AlignHCenter
+			elide: Text.ElideRight
+			text: "↑↓ select  ·  Enter copy  ·  Shift+Del delete"
+			color: Theme.text
+			opacity: 0.5
+			font.family: Theme.font
+			font.pixelSize: Theme.fontSize - 3
 		}
 	}
 }

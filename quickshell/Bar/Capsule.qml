@@ -1,7 +1,7 @@
 import QtQuick
 import ".."
 
-// Rounded pill that lays its children out in a row. Its fill is translucent so the
+// Softly rounded rectangle that lays its children out in a row. Its fill is translucent so the
 // bar's blur shows through; override `color` for a solid variant.
 // Children are top-aligned by the Row: if their heights differ, give each one
 // `anchors.verticalCenter: parent.verticalCenter`.
@@ -14,7 +14,7 @@ Rectangle {
 
 	implicitWidth: row.implicitWidth + padding * 2
 	implicitHeight: Theme.capsuleHeight
-	radius: height / 4
+	radius: 8
 	color: Theme.capsuleExt
 
 	Row {

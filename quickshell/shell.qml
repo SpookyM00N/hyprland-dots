@@ -1,3 +1,4 @@
+//@ pragma IconTheme Tela-circle-blue-dark
 import Quickshell
 import Quickshell.Hyprland
 import QtQuick
@@ -10,6 +11,7 @@ import "Osd"
 import "Logout"
 import "Clipboard"
 import "Components"
+import "Launcher"
 
 ShellRoot {
 	Bar {
@@ -18,6 +20,7 @@ ShellRoot {
 		onNotificationsClicked: host.show("notifications")
 		onLogoutClicked: logout.open = !logout.open
 		onClipboardClicked: host.show("clipboard")
+		onAudioClicked: host.show("audio")
 	}
 
 	Notifications {
@@ -70,4 +73,6 @@ ShellRoot {
 	Osd {
 		brightness: brightness
 	}
+
+	LauncherPanel {}
 }

@@ -18,6 +18,10 @@ Scope {
 
 	readonly property int maxEntries: 200
 
+	// Where image thumbnails are written: private, and emptied at logout. Empty turns them off.
+	readonly property string thumbDir: Quickshell.env("XDG_RUNTIME_DIR")
+		? Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell-clipboard" : ""
+
 	// Deletions waiting for the delete process, as the raw list lines cliphist expects
 	property var pendingDeletes: []
 
@@ -44,6 +48,8 @@ Scope {
 	function remove(entry) {
 		entries = entries.filter(e => e.id !== entry.id);
 		pendingDeletes.push(entry.raw);
+		if (thumbDir !== "" && /^\d+$/.test(entry.id))
+			Quickshell.execDetached(["rm", "-f", thumbDir + "/" + entry.id]);
 		if (!deleteProcess.running)
 			deleteNext();
 	}
@@ -51,15 +57,22 @@ Scope {
 	// Empties the history
 	function clear() {
 		entries = [];
+		pendingDeletes = [];
+		if (thumbDir !== "")
+			Quickshell.execDetached(["rm", "-rf", thumbDir]);
 		wipeProcess.running = true;
 	}
 
 	// Turns the output of "cliphist list", which is "<id>\t<preview>" per line, into entries
 	function parse(text) {
+		// Unchanged entries keep their object, so the list only rebuilds rows that changed
+		const known = new Map(entries.map(e => [e.raw, e]));
 		return text.split("\n")
 			.filter(line => line !== "")
 			.slice(0, maxEntries)
 			.map(line => {
+				if (known.has(line))
+					return known.get(line);
 				const tab = line.indexOf("\t");
 				return {
 					raw: line,

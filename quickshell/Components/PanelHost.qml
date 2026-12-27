@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import ".."
 import "../Panel"
 import "../Clipboard"
-
-// One window for the notifications and clipboard panels. Only one is open at a time. Switching
+import "../Audio"
+// One window for the notifications, clipboard and audio panels. Only one is open at a time. Switching
 // between them morphs a single shared shape: its height animates to the new panel's height, and
 // the contents cross-fade.
 //
@@ -47,6 +47,10 @@ PanelWindow {
 
 	readonly property int panelWidth: 380
 
+	// The audio panel is wider and taller than the others. The shared shape morphs to it.
+	readonly property int audioWidth: 600
+	readonly property int audioHeight: 440
+
 	// The notifications panel fills the screen height less six bar heights, to leave room for
 	// the bar and the space below the panel
 	readonly property int notificationsHeight: (screen ? screen.height : 1080) - 6 * Theme.barHeight
@@ -60,7 +64,14 @@ PanelWindow {
 
 	// The height the shared shape takes for a panel
 	function heightFor(name) {
-		return name === "clipboard" ? clipboardContent.height : notificationsHeight;
+		return name === "clipboard" ? clipboardContent.height
+			: name === "audio" ? audioHeight
+			: notificationsHeight;
+	}
+
+	// The width the shared shape takes for a panel
+	function widthFor(name) {
+		return name === "audio" ? audioWidth : panelWidth;
 	}
 
 	// Opens a panel, or closes it if it is already the one open
@@ -109,8 +120,8 @@ PanelWindow {
 		right: Theme.gap
 	}
 
-	implicitWidth: panelWidth
-	implicitHeight: Math.max(notificationsHeight, clipboardContent.height)
+	implicitWidth: Math.max(panelWidth, audioWidth)
+	implicitHeight: Math.max(notificationsHeight, clipboardContent.height, audioHeight)
 	color: "transparent"
 	exclusiveZone: 0
 	visible: shown
@@ -146,6 +157,18 @@ PanelWindow {
 	// The shared shape's height. It animates when the panel changes while the window is
 	// showing, and jumps otherwise.
 	property real shapeHeight: heightFor(panel)
+
+	// The shared shape's width. It morphs the same way as the height.
+	property real shapeWidth: widthFor(panel)
+
+	Behavior on shapeWidth {
+		enabled: host.shown
+
+		NumberAnimation {
+			duration: host.morphDuration
+			easing.type: Easing.InOutCubic
+		}
+	}
 
 	Behavior on shapeHeight {
 		enabled: host.shown
@@ -188,7 +211,8 @@ PanelWindow {
 	// The shared shape: unrolls from the bar, with the panels inside it
 	Item {
 		id: body
-		width: host.panelWidth
+		width: host.shapeWidth
+		x: host.width - host.shapeWidth
 		height: Math.round(host.shapeHeight * host.progress)
 		clip: true
 
@@ -208,6 +232,19 @@ PanelWindow {
 			idle: host.idle
 			brightness: host.brightness
 			enabled: host.panel === "notifications"
+			opacity: enabled ? 1 : 0
+			visible: enabled || opacity > 0
+
+			Behavior on opacity {
+				NumberAnimation { duration: host.fadeDuration }
+			}
+		}
+
+		AudioPanel {
+			id: audioContent
+			width: body.width
+			host: host
+			enabled: host.panel === "audio"
 			opacity: enabled ? 1 : 0
 			visible: enabled || opacity > 0
 

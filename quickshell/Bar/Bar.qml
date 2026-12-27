@@ -10,13 +10,16 @@ import "../Components"
 PanelWindow {
 	id: bar
 	WlrLayershell.namespace: "quickshell:bar"
-
-	// Emitted by the notification and power buttons; shell.qml handles them
+	//HyprlandWindow.opacity: 0.8
+	// notification button click signal;
 	signal notificationsClicked()
 	signal logoutClicked()
 
 	// Emitted when the clipboard button is clicked; shell.qml toggles the clipboard panel
 	signal clipboardClicked()
+
+	// Emitted when the audio capsule is clicked; shell.qml opens the audio panel
+	signal audioClicked()
 	property var notifications: null
 
 	anchors {
@@ -34,9 +37,14 @@ PanelWindow {
 	implicitHeight: Theme.barHeight
 	color: "transparent" 
 
+	// Material 3 shape used by the bar, and the hover fill
+	readonly property int barRadius: 8
+	readonly property int cornerRadius: 6
+	readonly property color hoverLayer: Theme.capsule
+
 	Rectangle {
 		anchors.fill: parent
-		radius: Theme.radius + 4
+		radius: bar.barRadius
 		color: Theme.baseFill
 	}
 
@@ -73,6 +81,15 @@ PanelWindow {
 		function onValuesChanged() {
 			bar.reconcile();
 		}
+	}
+
+	// Safety net only: picks up anything the signal above might miss. Rare in practice,
+	// so this can run far less often than the old 300 ms poll did.
+	Timer {
+		interval: 5000
+		running: true
+		repeat: true
+		onTriggered: bar.reconcile()
 	}
 
 	Component.onCompleted: bar.reconcile()
@@ -112,14 +129,6 @@ PanelWindow {
 		return node.description || node.nickname || node.name || "Unknown";
 	}
 
-	// Widest expected network rate; keeps the right side from shifting every update
-	TextMetrics {
-		id: rateMetrics
-		font.family: Theme.font
-		font.pixelSize: Theme.fontSize
-		text: "\uF063999K/s"
-	}
-
 	// Left: workspaces + taskbar
 	RowLayout {
 		anchors.left: parent.left
@@ -130,19 +139,23 @@ PanelWindow {
 		// Workspaces
 		Capsule {
 			Repeater {
-				// Sorted by id, without special workspaces (negative ids). ScriptModel
-				// only adds or removes what changed instead of rebuilding every button.
-				model: ScriptModel {
-					values: [...Hyprland.workspaces.values].filter(w => w.id > 0).sort((a, b) => a.id - b.id)
-				}
+				// Sorted by id: Hyprland doesn't guarantee the list arrives in order, and
+				// an unsorted bar reshuffles itself as workspaces are created out of order.
+				model: [...Hyprland.workspaces.values].sort((a, b) => a.id - b.id)
 
 				delegate: Rectangle {
 					required property var modelData
 
-					width: modelData.focused ? 50 : 26
+					width: modelData.focused ? 40 : 24
 					height: 22
-					radius: height / 4
-					color: modelData.focused ? Theme.accent : Theme.base
+					radius: bar.cornerRadius
+					color: modelData.focused ? Theme.accent : workspaceHover.hovered ? bar.hoverLayer : Theme.base
+
+					Behavior on color {
+						ColorAnimation { duration: 150 }
+					}
+
+					HoverHandler { id: workspaceHover }
 
 					Behavior on width {
 						NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
@@ -154,6 +167,7 @@ PanelWindow {
 						color: modelData.focused ? Theme.base : Theme.text
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
+						font.weight: Font.Medium
 						renderType: Text.NativeRendering
 					}
 
@@ -169,12 +183,9 @@ PanelWindow {
 		// Taskbar
 		Capsule {
 			Layout.alignment: Qt.AlignVCenter
-			visible: bar.order.length > 0
 
 			Repeater {
-				model: ScriptModel {
-					values: bar.order
-				}
+				model: bar.order
 
 				delegate: Item {
 					required property var modelData
@@ -183,25 +194,48 @@ PanelWindow {
 					width: 26
 					height: 22
 
-					// Highlight behind the active window
+					// Hover state layer
 					Rectangle {
 						anchors.fill: parent
-						radius: Theme.radius
-						color: modelData.activated ? Theme.accent : Qt.alpha(Theme.accent, 0)
+						radius: bar.cornerRadius
+						color: bar.hoverLayer
+						visible: taskHover.hovered
+					}
 
-						Behavior on color {
-							ColorAnimation { duration: 150 }
+					HoverHandler { id: taskHover }
+
+					// Highlight behind the active window
+					Rectangle {
+						id: bg
+						anchors.fill: parent
+						radius: bar.cornerRadius
+						color: "transparent"
+
+						states: State {
+							name: "active"
+							when: modelData.activated
+							PropertyChanges {
+								target: bg
+								color: Theme.accent
+							}
+						}
+
+						transitions: Transition {
+							ColorAnimation {
+								duration: 150
+								easing.type: Easing.InQuad
+							}
 						}
 					}
 
 					Image {
 						anchors.centerIn: parent
-						width: 22
-						height: 22
+						width: 20
+						height: 20
 						smooth: true
 						mipmap: true
 						asynchronous: true
-						sourceSize: Qt.size(22 * 2, 22 * 2)
+						sourceSize: Qt.size(20 * 2, 20 * 2)
 						fillMode: Image.PreserveAspectFit
 						source: Quickshell.iconPath(modelData.appId, "application-x-executable")
 					}
@@ -259,61 +293,55 @@ PanelWindow {
 
 	// Right: tray, audio, network
 	RowLayout {
-		anchors.right: logoutButton.left
+		anchors.right: parent.right
 		anchors.verticalCenter: parent.verticalCenter
-		anchors.rightMargin: 10
+		anchors.rightMargin: Theme.barHeight + 10
 		spacing: 16
 
 		Row {
 			spacing: 6
 
 			Repeater {
-				model: SystemTray.items
+				model: SystemTray.items.values
 
 				delegate: Item {
 					required property var modelData
-					width: 24
-					height: 24
+					width: 28
+					height: 28
+
+					// Hover state layer
+					Rectangle {
+						anchors.centerIn: parent
+						width: 30
+						height: 30
+						radius: bar.cornerRadius
+						color: bar.hoverLayer
+						visible: trayHover.hovered
+					}
+
+					HoverHandler { id: trayHover }
 
 					Image {
 						anchors.centerIn: parent
 						width: 24
 						height: 24
-						sourceSize: Qt.size(24, 24)
-						smooth: true
-						mipmap: true
+						sourceSize: Qt.size(48, 48)
 						fillMode: Image.PreserveAspectFit
 						source: modelData.icon
 					}
 
-					TooltipArea {
-						id: trayArea
-						host: bar
-						text: modelData.tooltipTitle || modelData.title || modelData.id
+					MouseArea {
 						anchors.fill: parent
-						acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-						cursorShape: Qt.PointingHandCursor
-						// Left: activate. Middle: secondary action. Right: menu (again to close)
+						acceptedButtons: Qt.LeftButton | Qt.RightButton
 						onClicked: (mouse) => {
-							if (mouse.button === Qt.MiddleButton) {
-								modelData.secondaryActivate();
-							} else if (mouse.button === Qt.LeftButton && !modelData.onlyMenu) {
+							if (mouse.button === Qt.LeftButton && !modelData.onlyMenu) {
 								modelData.activate();
 							} else if (modelData.hasMenu) {
-								Tooltips.hide(trayArea);
-								if (trayMenu.open && trayMenu.menu === modelData.menu) {
-									trayMenu.close();
-									return;
-								}
-								const p = mapToItem(null, width / 2, 0);
+								const p = mapToItem(null, width / 2 , 0);
 								trayMenu.menu = modelData.menu;
 								trayMenu.anchorX = p.x + Theme.gap;
 								trayMenu.open = true;
 							}
-						}
-						onWheel: (wheel) => {
-							if (wheel.angleDelta.y !== 0) modelData.scroll(wheel.angleDelta.y, false);
-							else if (wheel.angleDelta.x !== 0) modelData.scroll(wheel.angleDelta.x, true);
 						}
 					}
 				}
@@ -322,21 +350,19 @@ PanelWindow {
 
 
 		Capsule {
-			spacing: 18
+			spacing: 16
 
 			RowLayout {
-				spacing: 18
+				spacing: 14
 
 				Row {
-					Layout.alignment:Qt.AlignVCenter
+					Layout.alignment: Qt.AlignVCenter
 					spacing: 2
 					visible: netSpeed.iface !== ""
 
 					Text {
 						text: "\uF063" + bar.formatRate(netSpeed.downBps)
 						color: "#99ffdd"
-						width: Math.ceil(rateMetrics.advanceWidth)
-						renderType: Text.NativeRendering
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
 					}
@@ -344,8 +370,6 @@ PanelWindow {
 					Text {
 						text: "\uF062" + bar.formatRate(netSpeed.upBps)
 						color: "#ffcc66"
-						width: Math.ceil(rateMetrics.advanceWidth)
-						renderType: Text.NativeRendering
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
 					}
@@ -367,32 +391,30 @@ PanelWindow {
 					implicitWidth: audioCapsule.width
 					implicitHeight: audioCapsule.height
 
-					// Clicking the gaps in the capsule opens the mixer (pavucontrol-qt).
+					// Click anywhere on the capsule opens the audio panel.
 					// It sits beneath the scroll areas, so wheel events still reach them.
 					MouseArea {
 						anchors.fill: parent
 						cursorShape: Qt.PointingHandCursor
-						onClicked: Quickshell.execDetached(["pavucontrol-qt"])
+						onClicked: bar.audioClicked()
 					}
 
 					Capsule {
 						id: audioCapsule
-						anchors.verticalCenter: parent.verticalCenter
 						height: Theme.barHeight - 20
 						color: Theme.accent
-						radius: 10
+						radius: bar.cornerRadius
 
 						Row {
 							spacing: 6
 
-							// Output: scroll for volume, right click to mute
+							// Output: scroll to change volume by 5%
 							Item {
 								width: sinkText.implicitWidth
 								height: sinkText.implicitHeight
 
 								Text {
 									id: sinkText
-									renderType: Text.NativeRendering
 									text: (audio.sinkMuted ? "\udb81\udd81" : "\udb81\udd7e") + Math.round(audio.sinkVolume * 100)
 									color: Theme.base
 									font.family: Theme.font
@@ -403,28 +425,24 @@ PanelWindow {
 									id: sinkArea
 									host: bar
 									text: "Output: " + bar.deviceName(audio.sink) + (audio.sinkMuted ? " (muted)" : "")
-									acceptedButtons: Qt.LeftButton | Qt.RightButton
+									acceptedButtons: Qt.LeftButton
 									anchors.fill: parent
 									onWheel: (wheel) => {
-										audio.adjustSink(0.05 * wheel.angleDelta.y / 120);
+										if (wheel.angleDelta.y > 0) audio.adjustSink(0.05);
+										else if (wheel.angleDelta.y < 0) audio.adjustSink(-0.05);
 									}
-									onClicked: (mouse) => {
-											if (mouse.button === Qt.RightButton) audio.toggleSinkMute();
-											else Quickshell.execDetached(["pavucontrol-qt"]);
-										}
+									onClicked: bar.audioClicked()
 								}
 							}
 
-							// Input: scroll for mic volume, right click to mute. Stays visible
-								// while muted, so it can be unmuted from here.
+							// Input: scroll to change microphone volume by 5%
 							Item {
-								visible: !!audio.source?.audio
+								visible: audio.sourceEnabled
 								width: sourceText.implicitWidth
 								height: sourceText.implicitHeight
 
 								Text {
 									id: sourceText
-									renderType: Text.NativeRendering
 									text: (audio.sourceMuted ? "\udb80\udf6d" : "\udb80\udf6c") + Math.round(audio.sourceVolume * 100)
 									color: Theme.base
 									font.family: Theme.font
@@ -435,16 +453,14 @@ PanelWindow {
 									id: sourceArea
 									host: bar
 									text: "Input: " + bar.deviceName(audio.source) + (audio.sourceMuted ? " (muted)" : "")
-									acceptedButtons: Qt.LeftButton | Qt.RightButton
+									acceptedButtons: Qt.LeftButton
 									onVisibleChanged: if (!visible) Tooltips.hide(sourceArea)
 									anchors.fill: parent
 									onWheel: (wheel) => {
-										audio.adjustSource(0.05 * wheel.angleDelta.y / 120);
+										if (wheel.angleDelta.y > 0) audio.adjustSource(0.05);
+										else if (wheel.angleDelta.y < 0) audio.adjustSource(-0.05);
 									}
-									onClicked: (mouse) => {
-											if (mouse.button === Qt.RightButton) audio.toggleSourceMute();
-											else Quickshell.execDetached(["pavucontrol-qt"]);
-										}
+									onClicked: bar.audioClicked()
 								}
 							}
 						}
@@ -453,9 +469,19 @@ PanelWindow {
 			}
 			// Clipboard button: opens the clipboard panel
 			Item {
-				anchors.verticalCenter: parent.verticalCenter
+				Layout.alignment: Qt.AlignVCenter
 				implicitWidth: clipWidget.implicitWidth
 				implicitHeight: clipWidget.implicitHeight
+
+				// Circular state layer
+				Rectangle {
+					anchors.centerIn: parent
+					width: 28
+					height: 24
+					radius: bar.cornerRadius
+					color: bar.hoverLayer
+					visible: clipArea.containsMouse
+				}
 
 				Text {
 					id: clipWidget
@@ -481,9 +507,19 @@ PanelWindow {
 			// Notifications button: bell, bell-slash when muted, with a dot when
 			// notifications are waiting in the panel
 			Item {
-				anchors.verticalCenter: parent.verticalCenter
+				Layout.alignment: Qt.AlignVCenter
 				implicitWidth: notifWidget.implicitWidth
 				implicitHeight: notifWidget.implicitHeight
+
+				// Circular state layer
+				Rectangle {
+					anchors.centerIn: parent
+					width: 28
+					height: 24
+					radius: bar.cornerRadius
+					color: bar.hoverLayer
+					visible: notifArea.containsMouse
+				}
 
 				Text {
 					id: notifWidget
@@ -500,8 +536,8 @@ PanelWindow {
 					visible: (bar.notifications?.expired.length ?? 0) > 0
 					x: notifWidget.width - width
 					y: 0
-					width: 7
-					height: 7
+					width: 8
+					height: 8
 					radius: width / 2
 					color: "red"
 				}
@@ -513,22 +549,22 @@ PanelWindow {
 					onExited: Tooltips.hide(notifArea)
 					Component.onDestruction: Tooltips.hide(notifArea)
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
 					onClicked: bar.notificationsClicked()
 				}
 			}
 		}
 	}
 
-	// Power button: flush with the bar's top, bottom and right edges.
-	// Square on the left, rounded on the right to follow the bar's corner.
+	// Logout button: flush with the bar's top, bottom and right edges.
+	// Square on the left, rounded on the right to follow the bar's corner. No action yet.
 	Rectangle {
 		id: logoutButton
 		anchors.top: parent.top
 		anchors.bottom: parent.bottom
 		anchors.right: parent.right
 		width: Theme.barHeight
-		radius: Theme.radius + 4
+		radius: bar.barRadius
+		// Resting colour is unchanged; it only reacts to the pointer
 		color: logoutArea.pressed ? Qt.darker("#e64553", 1.18)
 			: logoutArea.containsMouse ? Qt.lighter("#e64553", 1.1)
 			: "#e64553"
@@ -561,11 +597,10 @@ PanelWindow {
 			id: logoutArea
 			anchors.fill: parent
 			hoverEnabled: true
-			onEntered: Tooltips.show(bar, logoutArea, "Power menu")
+			onEntered: Tooltips.show(bar, logoutArea, "Power-Menu")
 			onExited: Tooltips.hide(logoutArea)
 			cursorShape: Qt.PointingHandCursor
 			onClicked: bar.logoutClicked()
-			Component.onDestruction: Tooltips.hide(logoutArea)
 		}
 	}
 }

@@ -120,7 +120,7 @@ PanelSection {
 				width: button.faceWidth
 				height: button.faceHeight
 				radius: 14
-				color: button.checked ? Theme.accent : Theme.base
+				color: button.checked ? Theme.accent : Theme.capsuleFill
 				scale: area.pressed ? 0.96 : 1
 
 				Behavior on color {
