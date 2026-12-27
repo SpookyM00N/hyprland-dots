@@ -40,7 +40,7 @@ PanelSection {
 	readonly property int entryGap: 6
 	readonly property int groupGap: 12
 
-	radius: Theme.radius * 4
+	radius: Theme.radius + 4
 	fillsHeight: true
 
 	// Expands a collapsed group, or collapses an expanded one
@@ -124,24 +124,37 @@ PanelSection {
 		}
 	}
 
-	// Faint bell in the background. Declared first, so everything else draws over it.
+	// Title and count, level with the Clear all button
 	Text {
-		id: notifBackground
-		anchors.centerIn: parent
-		text: "\uF0F3"
+		id: title
+		anchors.left: parent.left
+		anchors.verticalCenter: clearAllButton.verticalCenter
+		text: "Notifications"
 		color: Theme.accent
-		opacity: 0.25
 		font.family: Theme.font
-		font.pixelSize: 96
+		font.pixelSize: Theme.fontSize + 3
+		font.bold: true
+	}
+
+	Text {
+		anchors.left: title.right
+		anchors.leftMargin: 8
+		anchors.baseline: title.baseline
+		visible: section.notifications.expired.length > 0
+		text: section.notifications.expired.length
+		color: Theme.text
+		opacity: 0.6
+		font.family: Theme.font
+		font.pixelSize: Theme.fontSize
 	}
 
 	Rectangle {
 		id: clearAllButton
 		anchors.top: parent.top
-		anchors.left: parent.left
-		width: clearIcon.implicitWidth + 38
+		anchors.right: parent.right
+		width: 34
 		height: 34
-		radius: Theme.radius * 2
+		radius: Theme.radius
 		color: Theme.capsule
 		border.color: clearArea.containsMouse && clearAllButton.enabled ? Theme.accent : Theme.capsule
 		border.width: 1
@@ -191,18 +204,30 @@ PanelSection {
 
 		Rectangle {
 			anchors.fill: parent
-			radius: Theme.radius * 4
+			radius: Theme.radius
 			color: Theme.base
 			border.width: 0.5
 			border.color: Theme.capsule
 		}
 
 		Text {
-			id: muteLabel
+			id: muteIcon
 			anchors.left: parent.left
 			anchors.leftMargin: 14
 			anchors.verticalCenter: parent.verticalCenter
-			text: "Mute notifications"
+			width: 20
+			text: section.notifications.silent ? "\uF1F6" : "\uF0F3"
+			color: Theme.accent
+			font.family: Theme.font
+			font.pixelSize: 16
+		}
+
+		Text {
+			id: muteLabel
+			anchors.left: muteIcon.right
+			anchors.leftMargin: 10
+			anchors.verticalCenter: parent.verticalCenter
+			text: section.notifications.silent ? "Notifications muted" : "Mute notifications"
 			color: Theme.text
 			font.family: Theme.font
 			font.pixelSize: Theme.fontSize
@@ -297,6 +322,13 @@ PanelSection {
 			// Runs 1 to 0 when the last entry of the group is dismissed
 			property real collapse: 1
 			property string pendingKey: ""
+			property var pendingKeys: [] // set when the whole group is dismissed
+
+			function dismissGroup() {
+				if (section.clearing || groupCollapse.running) return;
+				pendingKeys = group.entries.map(e => e.key);
+				groupCollapse.start();
+			}
 
 			// Stacked: more than two entries, and not expanded
 			readonly property bool bunched: group.entries.length > 2 && !section.expandedGroups[gkey]
@@ -328,7 +360,11 @@ PanelSection {
 				to: 0
 				duration: section.collapseDuration
 				easing.type: Easing.OutCubic
-				onFinished: section.notifications.remove(groupItem.pendingKey)
+				onFinished: {
+					const keys = groupItem.pendingKeys.length > 0 ? groupItem.pendingKeys : [groupItem.pendingKey];
+					groupItem.pendingKeys = [];
+					keys.forEach(key => section.notifications.remove(key));
+				}
 			}
 
 			// One card. Used by both views, so a card looks the same stacked or expanded.
@@ -358,29 +394,62 @@ PanelSection {
 				spacing: 6
 				opacity: groupItem.collapse
 
-				Text {
-					id: groupHeader
+				Item {
 					width: groupColumn.width
-					text: groupItem.group.appName !== ""
-						? groupItem.group.appName + "  (" + groupItem.group.entries.length + ")"
-						: "No App Name"
-					color: Theme.accent
+					height: 22
 					opacity: section.clearing ? 0 : 1
-					font.family: Theme.font
-					font.pixelSize: Theme.fontSize
-					font.bold: true
-					elide: Text.ElideRight
-					textFormat: Text.PlainText
 
 					Behavior on opacity {
 						NumberAnimation { duration: 200 }
 					}
 
-					// Clicking the header collapses an expanded group
-					MouseArea {
-						anchors.fill: groupHeader
-						enabled: groupItem.group.entries.length > 2
-						onClicked: section.toggleGroup(groupItem.gkey)
+					Text {
+						id: groupHeader
+						anchors.left: parent.left
+						anchors.right: groupClear.left
+						anchors.rightMargin: 8
+						anchors.verticalCenter: parent.verticalCenter
+						readonly property int count: groupItem.group.entries.length
+						text: (groupItem.group.appName || "No App Name")
+							+ (count > 2 ? (groupItem.bunched ? "  ·  " + (count - 1) + " more  \uF078" : "  \uF077")
+								: "")
+						color: Theme.accent
+						font.family: Theme.font
+						font.pixelSize: Theme.fontSize
+						font.bold: true
+						elide: Text.ElideRight
+						textFormat: Text.PlainText
+
+						// Clicking the header expands or collapses the group
+						MouseArea {
+							anchors.fill: parent
+							enabled: groupHeader.count > 2
+							cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+							onClicked: section.toggleGroup(groupItem.gkey)
+						}
+					}
+
+					// Dismisses every notification from this app
+					Text {
+						id: groupClear
+						anchors.right: parent.right
+						anchors.rightMargin: 6
+						anchors.verticalCenter: parent.verticalCenter
+						visible: groupItem.group.entries.length > 1
+						text: "Clear"
+						color: Theme.text
+						opacity: groupClearArea.containsMouse ? 1 : 0.6
+						font.family: Theme.font
+						font.pixelSize: Theme.fontSize - 2
+
+						MouseArea {
+							id: groupClearArea
+							anchors.fill: parent
+							anchors.margins: -4
+							hoverEnabled: true
+							cursorShape: Qt.PointingHandCursor
+							onClicked: groupItem.dismissGroup()
+						}
 					}
 				}
 
@@ -430,7 +499,7 @@ PanelSection {
 							y: 12
 							width: bunchView.width - 24
 							height: groupItem.cardHeight
-							radius: Theme.radius + 2
+							radius: Theme.radius
 							color: Theme.base
 							border.width: 0.5
 							border.color: Theme.accent
@@ -446,7 +515,7 @@ PanelSection {
 							y: 6
 							width: bunchView.width - 12
 							height: groupItem.cardHeight
-							radius: Theme.radius + 2
+							radius: Theme.radius
 							color: Theme.base
 							border.width: 0.5
 							border.color: Theme.accent
@@ -494,17 +563,32 @@ PanelSection {
 
 	// Shown when there is nothing to list. Follows the list itself, so it can never
 	// appear on top of entries.
-	Text {
+	Column {
 		anchors.centerIn: groupList
+		spacing: 10
 		opacity: groupList.count === 0 ? 1 : 0
 		visible: opacity > 0
-		text: "No notifications"
-		color: Theme.accent
-		font.family: Theme.font
-		font.pixelSize: Theme.fontSize
 
 		Behavior on opacity {
 			NumberAnimation { duration: 250 }
+		}
+
+		Text {
+			anchors.horizontalCenter: parent.horizontalCenter
+			text: section.notifications.silent ? "\uF1F6" : "\uF0F3"
+			color: Theme.accent
+			opacity: 0.4
+			font.family: Theme.font
+			font.pixelSize: 56
+		}
+
+		Text {
+			anchors.horizontalCenter: parent.horizontalCenter
+			text: "No notifications"
+			color: Theme.text
+			opacity: 0.6
+			font.family: Theme.font
+			font.pixelSize: Theme.fontSize
 		}
 	}
 }

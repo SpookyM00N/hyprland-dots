@@ -11,7 +11,7 @@ import "Tools"
 // medium FABs show their icon only.
 PanelSection {
 	id: tools
-	radius: Theme.radius * 4
+	radius: Theme.radius + 4
 
 	// Idle inhibitor, owned by the shell and passed in by the panel
 	required property var idle
@@ -43,8 +43,8 @@ PanelSection {
 
 	// The icon a button shows: the speaker and mic icons change with the mute state
 	function iconOf(modelData) {
-		if (modelData.action === "speaker") return audio.sinkMuted ? "\udb81\udd7e" : "\udb81\udd81";
-		if (modelData.action === "mic") return audio.sourceMuted ? "\uF130" : "\uF131";
+		if (modelData.action === "speaker") return audio.sinkMuted ? "\udb81\udd81" : "\udb81\udd7e";
+		if (modelData.action === "mic") return audio.sourceMuted ? "\uF131" : "\uF130";
 		return modelData.icon;
 	}
 
@@ -119,7 +119,7 @@ PanelSection {
 				anchors.centerIn: parent
 				width: button.faceWidth
 				height: button.faceHeight
-				radius: 14
+				radius: Theme.radius
 				color: button.checked ? Theme.accent : Theme.capsuleFill
 				scale: area.pressed ? 0.96 : 1
 
@@ -262,6 +262,17 @@ PanelSection {
 		}
 	}
 
+	// The slider's level
+	Text {
+		anchors.right: parent.right
+		anchors.rightMargin: tools.shadowPad
+		anchors.verticalCenter: brightnessSlider.verticalCenter
+		text: Math.round(brightnessSlider.value * 100) + "%"
+		color: Theme.text
+		font.family: Theme.font
+		font.pixelSize: Theme.fontSize
+	}
+
 	// Brightness slider, below the rows. Styled after the Material 3 expressive slider:
 	// two rounded tracks with a thin tall handle between them and a gap on each side, and a
 	// stop dot at the end. Its edges line up with the buttons' faces above.
@@ -270,7 +281,7 @@ PanelSection {
 		id: brightnessSlider
 		y: rowsColumn.y + rowsColumn.height + 12
 		x: brightnessIcon.x + brightnessIcon.width + 12
-		width: parent.width - x - tools.shadowPad
+		width: parent.width - x - tools.shadowPad - 46
 		height: handleHeight
 
 		// Value from 0 to 1: brightness normally, colour temperature while reading mode is on
@@ -283,7 +294,7 @@ PanelSection {
 		readonly property real travel: width - handleWidth
 
 		// Corner radii: rounded at the outer ends, nearly square where a track meets the handle
-		readonly property real outerRadius: trackHeight / 4
+		readonly property real outerRadius: trackHeight / 5
 		readonly property real innerRadius: 2
 
 		// Handle position. It glides when the value jumps (switching between brightness and

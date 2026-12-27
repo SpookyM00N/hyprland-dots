@@ -10,20 +10,39 @@ import "../Components"
 // padding, so it sits tight around its content. Styled to match the other panel sections.
 Rectangle {
 	id: profile
-	radius: Theme.radius * 4
+	radius: Theme.radius + 4
 	color: Theme.mantleFill
 	border.width: 0.5
 	border.color: Theme.capsule
 
 	// Sized to the content, with no space above or below it
 	implicitWidth: 380
-	implicitHeight: profileRow.height
+	implicitHeight: profileRow.height + 20
 
 	// Profile data, read from the environment and standard files
 	readonly property string username: Quickshell.env("USER") || ""
 	property string hostname: ""
 	property string distro: ""
 	property string kernel: ""
+	property string uptime: ""
+
+	FileView {
+		id: uptimeFile
+		path: "/proc/uptime"
+		onLoaded: {
+			const s = parseFloat(text());
+			const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+			profile.uptime = "up " + (d > 0 ? d + "d " : "") + (h > 0 ? h + "h " : "") + m + "m";
+		}
+	}
+
+	Timer {
+		interval: 60000
+		running: profile.visible
+		repeat: true
+		triggeredOnStart: true
+		onTriggered: uptimeFile.reload()
+	}
 
 	// The kernel's hostname always exists. /etc/hostname is missing on some systems.
 	FileView {
@@ -46,67 +65,65 @@ Rectangle {
 
 	Row {
 		id: profileRow
-		anchors.left: parent.left
-		anchors.leftMargin: 10
-		anchors.right: parent.right
-		anchors.rightMargin: 10
-		anchors.top: parent.top
-		spacing: 8
-		height: Math.max(iconText.implicitHeight, infoColumn.implicitHeight)
+		x: 10
+		y: 10
+		width: parent.width - 20
+		height: 52
+		spacing: 12
 
-		// Icon box: as tall as the row, with the icon pinned to its top
-		Item {
-			id: iconBox
-			width: iconText.implicitWidth
-			height: profileRow.height
+		// The picture from ~/Pictures/.profilepic, or a symbol if there is none
+		Rectangle {
+			id: avatar
+			width: 52
+			height: 52
+			radius: Theme.radius
+			color: Theme.capsule
 
 			Text {
-				id: iconText
-				anchors.top: parent.top
+				anchors.centerIn: parent
+				visible: face.status !== Image.Ready
 				text: "\uF2BE"
 				color: Theme.accent
 				font.family: Theme.font
-				font.pixelSize: 40
-				renderType: Text.NativeRendering
+				font.pixelSize: 32
+			}
+
+			Image {
+				id: face
+				anchors.fill: parent
+				anchors.margins: 3
+				source: "file://" + Quickshell.env("HOME") + "/Pictures/.profilepic"
+				sourceSize: Qt.size(96, 96)
+				fillMode: Image.PreserveAspectCrop
+				asynchronous: true
 			}
 		}
 
-		// Text box: as tall as the row, with the text centred in it
-		Item {
-			id: infoBox
-			width: profileRow.width - iconBox.width - profileRow.spacing
-			height: profileRow.height
+		Column {
+			width: profileRow.width - avatar.width - profileRow.spacing
+			anchors.verticalCenter: parent.verticalCenter
+			spacing: 4
 
-			Column {
-				id: infoColumn
-				width: infoBox.width
-				height: implicitHeight
-				y: (infoBox.height - height) / 2
-				spacing: 4
+			Text {
+				width: parent.width
+				text: profile.username + "@" + profile.hostname
+				color: Theme.text
+				font.family: Theme.font
+				font.pixelSize: Theme.fontSize + 3
+				font.bold: true
+				elide: Text.ElideRight
+				textFormat: Text.PlainText
+			}
 
-				Text {
-					width: parent.width
-					text: profile.username + "@" + profile.hostname
-					color: Theme.text
-					font.family: Theme.font
-					font.pixelSize: Theme.fontSize + 3
-					font.bold: true
-					elide: Text.ElideRight
-					textFormat: Text.PlainText
-					renderType: Text.NativeRendering
-				}
-
-				Text {
-					width: parent.width
-					text: profile.distro + "  " + profile.kernel
-					color: Theme.text
-					opacity: 0.6
-					font.family: Theme.font
-					font.pixelSize: Theme.fontSize - 2
-					elide: Text.ElideRight
-					textFormat: Text.PlainText
-					renderType: Text.NativeRendering
-				}
+			Text {
+				width: parent.width
+				text: [profile.distro, profile.kernel, profile.uptime].filter(part => part !== "").join("  ·  ")
+				color: Theme.text
+				opacity: 0.6
+				font.family: Theme.font
+				font.pixelSize: Theme.fontSize - 2
+				elide: Text.ElideRight
+				textFormat: Text.PlainText
 			}
 		}
 	}

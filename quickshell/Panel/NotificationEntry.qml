@@ -1,9 +1,11 @@
 import QtQuick
+import Quickshell
 import ".."
 import "../Components"
 // One notification card, drawn the same way as a popup: icon on the left quarter, text on
 // the rest. It slides in when new, slides out to the right when dismissed and then emits
 // slideFinished(). The owner decides how the space it leaves is closed (collapseAndRemove()).
+// Click to show the full text, right-click to copy it, middle-click to dismiss.
 //
 // Sized by its own width, never by its parent, so it stays valid while it is being removed.
 Item {
@@ -40,6 +42,29 @@ Item {
 	property real appear: 1     // runs 0 to 1 while a new notification slides in
 	property real collapse: 1   // runs 1 to 0 while the space closes up
 	property bool leaving: false
+	property bool expanded: false // showing the full text
+
+	// 2 is NotificationUrgency.Critical
+	readonly property bool critical: entry.urgency === 2
+
+	// For the relative time, refreshed while the card is on screen
+	property double now: Date.now()
+
+	Timer {
+		interval: 30000
+		running: root.visible
+		repeat: true
+		triggeredOnStart: true
+		onTriggered: root.now = Date.now()
+	}
+
+	function age(time) {
+		const minutes = Math.floor(Math.max(0, now - time) / 60000);
+		if (minutes < 1) return "now";
+		if (minutes < 60) return minutes + "m ago";
+		if (minutes < 1440) return Math.floor(minutes / 60) + "h ago";
+		return Qt.formatDateTime(new Date(time), "d MMM, HH:mm");
+	}
 
 	// Height of the card itself, without the gap
 	readonly property real boxHeight: box.height
@@ -133,10 +158,31 @@ Item {
 		implicitHeight: Math.max(textColumn.implicitHeight, iconArea.height) + 16
 		height: implicitHeight
 		opacity: (1 - root.slide) * root.appear
-		radius: Theme.radius + 2
+		radius: Theme.radius
 		color: Theme.base
-		border.width: 0.5
-		border.color: Theme.capsule
+		border.width: 1
+		border.color: root.critical ? "#e64553" : cardHover.hovered ? Theme.accent : Theme.capsule
+
+		Behavior on border.color {
+			ColorAnimation { duration: 120 }
+		}
+
+		HoverHandler { id: cardHover }
+
+		// Declared first, so the buttons stay on top. On a stacked card the left button is
+		// left alone, so that a click still opens the stack.
+		MouseArea {
+			anchors.fill: parent
+			acceptedButtons: (root.collapsible ? Qt.LeftButton : Qt.NoButton) | Qt.RightButton | Qt.MiddleButton
+			onClicked: (mouse) => {
+				if (mouse.button === Qt.MiddleButton)
+					root.leave(0);
+				else if (mouse.button === Qt.RightButton)
+					Quickshell.execDetached(["wl-copy", "--", root.entry.body || root.entry.summary]);
+				else
+					root.expanded = !root.expanded;
+			}
+		}
 
 		// Left quarter: image or app icon
 		Item {
@@ -146,7 +192,18 @@ Item {
 			width: box.width / 4 - 8
 			height: 48
 
+			// Shown when there is no icon
+			Text {
+				anchors.centerIn: parent
+				visible: appIcon.status !== Image.Ready
+				text: "\uF0F3"
+				color: Theme.accent
+				font.family: Theme.font
+				font.pixelSize: 26
+			}
+
 			Image {
+				id: appIcon
 				x: (iconArea.width - width) / 2
 				width: 48
 				height: 48
@@ -184,19 +241,20 @@ Item {
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
 				wrapMode: Text.Wrap
-				maximumLineCount: 6
+				maximumLineCount: root.expanded ? 30 : 3
 				elide: Text.ElideRight
 				textFormat: Text.PlainText
 			}
 
 			Text {
-				text: Qt.formatTime(new Date(root.entry.timestamp), "HH:mm")
-				color: Theme.accent
+				text: (root.critical ? "Urgent  ·  " : "") + root.age(root.entry.timestamp)
+				color: root.critical ? "#e64553" : Theme.accent
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize - 2
 			}
 
-			Row {
+			Flow {
+				width: textColumn.width
 				spacing: 6
 				visible: actionRepeater.count > 0
 
@@ -263,7 +321,7 @@ Item {
 			anchors.margins: 6
 			width: 22
 			height: 22
-			radius: height / 2
+			radius: Theme.radius / 2
 			color: dismissArea.containsMouse ? Theme.accent : Theme.capsule
 
 			Behavior on color {
