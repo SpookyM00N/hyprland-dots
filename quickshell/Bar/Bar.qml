@@ -4,8 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Wayland
 import Quickshell.Services.SystemTray
-import ".."
-import "../Components"
+import qs.Common
 
 PanelWindow {
 	id: bar
@@ -107,7 +106,7 @@ PanelWindow {
 		id: netSpeed
 	}
 
-	Audio {
+	AudioButton {
 		id: audio
 	}
 

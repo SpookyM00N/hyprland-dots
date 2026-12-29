@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Io
-import ".."
 // Data-only service: samples the default-route interface once per second
 // and exposes the rates in bytes per second.
 Item {

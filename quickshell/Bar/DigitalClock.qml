@@ -1,5 +1,5 @@
 import QtQuick
-import ".."
+import qs.Common
 
 // A modern 12-hour digital clock: heavy digits in fixed-width cells (so the clock doesn't
 // jiggle as the numbers change), a blinking colon, and a small AM/PM on the baseline.

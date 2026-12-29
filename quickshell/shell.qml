@@ -2,17 +2,16 @@
 import Quickshell
 import Quickshell.Hyprland
 import QtQuick
+import qs.Bar
+import qs.Common
+import qs.Overlays.Logout
+import qs.Overlays.Notifications
+import qs.Overlays.Osd
+import qs.Overlays.Wallpaper
+import qs.Panels.ControlCenter
+import qs.Panels.Launcher
+import qs.Services
 
-import "Bar"
-import "Notifications"
-import "Panel"
-import "Panel/Tools"
-import "Osd"
-import "Logout"
-import "Clipboard"
-import "Components"
-import "Launcher"
-import "Wallpaper"
 
 ShellRoot {
 	Bar {
@@ -24,7 +23,7 @@ ShellRoot {
 		onAudioClicked: host.show("audio")
 	}
 
-	Notifications {
+	NotificationService {
 		id: notifications
 		popupsSuppressed: host.open
 	}

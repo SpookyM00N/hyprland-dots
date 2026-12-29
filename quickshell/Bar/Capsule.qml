@@ -1,5 +1,5 @@
 import QtQuick
-import ".."
+import qs.Common
 
 // Softly rounded rectangle that lays its children out in a row. Its fill is translucent so the
 // bar's blur shows through; override `color` for a solid variant.

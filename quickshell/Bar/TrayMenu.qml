@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
-import ".."
+import qs.Common
 
 // Draws a system tray item's menu. The bar sets menu, anchorX and open.
 // Submenus open in place with a Back row. Escape or a click outside closes the menu.
