@@ -2,8 +2,7 @@ import QtQuick
 import Quickshell
 import ".."
 import "../Components"
-// One notification card, drawn the same way as a popup: icon on the left quarter, text on
-// the rest. It slides in when new, slides out to the right when dismissed and then emits
+// One notification card: a filled M3 list item with a leading icon. It slides in when new, slides out to the right when dismissed and then emits
 // slideFinished(). The owner decides how the space it leaves is closed (collapseAndRemove()).
 // Click to show the full text, right-click to copy it, middle-click to dismiss.
 //
@@ -33,7 +32,11 @@ Item {
 
 	// Space kept under the card. It collapses together with the card, so nothing jumps
 	// when the card is finally removed from the model.
-	property int gap: 6
+	property int gap: 2
+
+	// Position in its group: outer corners are large, joined corners small
+	property bool first: true
+	property bool last: true
 
 	// The slide-out has finished. The owner now closes the gap and removes the entry.
 	signal slideFinished()
@@ -123,7 +126,7 @@ Item {
 			from: 0
 			to: 1
 			duration: root.slideDuration
-			easing.type: Easing.InQuad
+			easing.type: Easing.BezierSpline; easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1]
 		}
 
 		ScriptAction {
@@ -147,8 +150,8 @@ Item {
 		property: "appear"
 		from: 0
 		to: 1
-		duration: 260
-		easing.type: Easing.OutCubic
+		duration: 300
+		easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1]
 	}
 
 	Rectangle {
@@ -158,13 +161,28 @@ Item {
 		implicitHeight: Math.max(textColumn.implicitHeight, iconArea.height) + 16
 		height: implicitHeight
 		opacity: (1 - root.slide) * root.appear
-		radius: Theme.radius
-		color: Theme.container
-		border.width: 1
-		border.color: root.critical ? Theme.danger : cardHover.hovered ? Theme.outline : Theme.outlineVariant
+		topLeftRadius: root.first ? 20 : 4
+		topRightRadius: topLeftRadius
+		bottomLeftRadius: root.last ? 20 : 4
+		bottomRightRadius: bottomLeftRadius
+		color: root.critical ? Theme.translucent(Theme.dangerContainer) : Theme.capsuleFill
+		readonly property color contentColor: root.critical ? Theme.dangerContainerText : Theme.text
+		readonly property color supportColor: root.critical ? Theme.dangerContainerText : Theme.textMuted
 
-		Behavior on border.color {
-			ColorAnimation { duration: 120 }
+		Behavior on topLeftRadius { NumberAnimation { duration: 200 } }
+		Behavior on bottomLeftRadius { NumberAnimation { duration: 200 } }
+
+		// State layer. It follows the card's corners, which can differ top and bottom.
+		Rectangle {
+			anchors.fill: parent
+			topLeftRadius: box.topLeftRadius
+			topRightRadius: box.topRightRadius
+			bottomLeftRadius: box.bottomLeftRadius
+			bottomRightRadius: box.bottomRightRadius
+			color: box.contentColor
+			opacity: cardHover.hovered ? 0.08 : 0
+
+			Behavior on opacity { NumberAnimation { duration: 100 } }
 		}
 
 		HoverHandler { id: cardHover }
@@ -184,78 +202,92 @@ Item {
 			}
 		}
 
-		// Left quarter: image or app icon
+		// Leading image or app icon
 		Item {
 			id: iconArea
-			x: 8
+			x: 10
 			y: 8
-			width: box.width / 4 - 8
-			height: 48
+			width: 32
+			height: 32
 
 			// Shown when there is no icon
-			Text {
-				anchors.centerIn: parent
+			Rectangle {
+				anchors.fill: parent
+				radius: 16
 				visible: appIcon.status !== Image.Ready
-				text: "\uF0F3"
-				color: Theme.accent
-				font.family: Theme.font
-				font.pixelSize: 26
+				color: Theme.translucent(Theme.secondaryContainer)
+
+				Text {
+					anchors.centerIn: parent
+					text: "\uF0F3"
+					color: Theme.secondaryContainerText
+					font.family: Theme.font
+					font.pixelSize: 15
+				}
 			}
 
 			Image {
 				id: appIcon
-				x: (iconArea.width - width) / 2
-				width: 48
-				height: 48
-				sourceSize: Qt.size(48, 48)
+				width: 32
+				height: 32
+				sourceSize: Qt.size(32, 32)
 				fillMode: Image.PreserveAspectFit
 				asynchronous: true
 				source: root.notifications.iconSourceOf(root.entry)
 			}
 		}
 
-		// Right three quarters: text, time and actions
+		// Headline, time, body and actions
 		Column {
 			id: textColumn
-			x: iconArea.width + 16
+			x: 52
 			y: 8
-			width: box.width - (iconArea.width + 16) - 36
-			spacing: 3
+			width: box.width - x - 44
+			spacing: 2
 
-			Text {
+			Row {
 				width: textColumn.width
-				text: root.entry.summary
-				color: Theme.text
-				font.family: Theme.font
-				font.pixelSize: Theme.fontSize
-				font.bold: true
-				wrapMode: Text.Wrap
-				textFormat: Text.PlainText
+				spacing: 8
+
+				Text {
+					id: headline
+					width: parent.width - timeText.width - parent.spacing
+					text: root.entry.summary
+					color: box.contentColor
+					font.family: Theme.font
+					font.pixelSize: Theme.fontSize
+					font.weight: Font.Medium
+					wrapMode: Text.Wrap
+					textFormat: Text.PlainText
+				}
+
+				Text {
+					id: timeText
+					anchors.baseline: headline.baseline
+					text: (root.critical ? "Urgent, " : "") + root.age(root.entry.timestamp)
+					color: box.supportColor
+					font.family: Theme.font
+					font.pixelSize: Theme.fontSize - 2
+				}
 			}
 
 			Text {
 				width: textColumn.width
 				visible: text !== ""
 				text: root.entry.body
-				color: Theme.textMuted
+				color: box.supportColor
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
 				wrapMode: Text.Wrap
-				maximumLineCount: root.expanded ? 30 : 3
+				maximumLineCount: root.expanded ? 30 : 2
 				elide: Text.ElideRight
 				textFormat: Text.PlainText
-			}
-
-			Text {
-				text: (root.critical ? "Urgent  ·  " : "") + root.age(root.entry.timestamp)
-				color: root.critical ? Theme.danger : Theme.textMuted
-				font.family: Theme.font
-				font.pixelSize: Theme.fontSize - 2
 			}
 
 			Flow {
 				width: textColumn.width
 				spacing: 6
+				topPadding: 2
 				visible: actionRepeater.count > 0
 
 				Repeater {
@@ -263,27 +295,27 @@ Item {
 					model: root.entry.actions
 
 					delegate: Rectangle {
-						id: actionBox
+						id: actionButton
 						required property var modelData
-						width: actionLabel.implicitWidth + 16
-						height: actionLabel.implicitHeight + 8
-						radius: Theme.radius
-						color: Theme.secondaryContainer
-						opacity: enabled ? 1 : 0.4
 
 						// Actions only work while the live notification is still open
 						enabled: root.notifications.isLive(root.entry.key)
 
-						Behavior on opacity {
-							NumberAnimation { duration: 120 }
+						implicitWidth: actionButtonLabel.implicitWidth + 24
+						implicitHeight: 26
+						radius: actionButtonArea.pressed ? 8 : height / 2
+						color: Theme.translucent(Theme.secondaryContainer)
+						opacity: enabled ? 1 : 0.38
+
+						Behavior on radius {
+							NumberAnimation { duration: 150 }
 						}
 
-						// Hover and press feedback
 						Rectangle {
 							anchors.fill: parent
 							radius: parent.radius
 							color: Theme.secondaryContainerText
-							opacity: actionArea.pressed ? 0.25 : (actionArea.containsMouse ? 0.12 : 0)
+							opacity: actionButtonArea.pressed ? 0.1 : actionButtonArea.containsMouse ? 0.08 : 0
 
 							Behavior on opacity {
 								NumberAnimation { duration: 100 }
@@ -291,62 +323,61 @@ Item {
 						}
 
 						Text {
-							id: actionLabel
-							x: (actionBox.width - width) / 2
-							y: (actionBox.height - height) / 2
-							text: actionBox.modelData.text
+							id: actionButtonLabel
+							anchors.centerIn: parent
+							text: modelData.text
 							color: Theme.secondaryContainerText
 							font.family: Theme.font
 							font.pixelSize: Theme.fontSize
+							font.weight: Font.Medium
 							textFormat: Text.PlainText
 						}
 
 						MouseArea {
-							id: actionArea
-							anchors.fill: actionBox
-							enabled: actionBox.enabled
+							id: actionButtonArea
+							anchors.fill: parent
 							hoverEnabled: true
-							onClicked: root.notifications.invoke(root.entry.key, actionBox.modelData.identifier)
+							cursorShape: Qt.PointingHandCursor
+							onClicked: root.notifications.invoke(root.entry.key, modelData.identifier)
 						}
 					}
 				}
 			}
 		}
 
-		// Dismiss this card. Only this button removes it, not the rest of the card.
+		// Dismiss this card: a standard icon button
 		Rectangle {
-			id: dismissBox
 			anchors.top: box.top
 			anchors.right: box.right
-			anchors.margins: 6
-			width: 22
-			height: 22
-			radius: Theme.radius / 2
-			color: dismissArea.containsMouse ? Theme.accentContainer : Theme.containerHighest
+			anchors.margins: 4
+			width: 26
+			height: 26
+			radius: 13
+			color: "transparent"
 
-			Behavior on color {
-				ColorAnimation { duration: 120 }
+			Rectangle {
+				anchors.fill: parent
+				radius: parent.radius
+				color: box.contentColor
+				opacity: dismissArea.pressed ? 0.1 : dismissArea.containsMouse ? 0.08 : 0
+
+				Behavior on opacity {
+					NumberAnimation { duration: 100 }
+				}
 			}
 
 			Text {
-				x: (dismissBox.width - width) / 2
-				y: (dismissBox.height - height) / 2
+				anchors.centerIn: parent
 				text: "\udb84\udf98"
-				color: dismissArea.containsMouse ? Theme.accentContainerText : Theme.textMuted
+				color: box.supportColor
 				font.family: Theme.font
-				font.pixelSize: 12
-				font.bold: true
-				renderType: Text.NativeRendering
-
-				Behavior on color {
-					ColorAnimation { duration: 120 }
-				}
+				font.pixelSize: 14
 			}
 
 			MouseArea {
 				id: dismissArea
-				// A little larger than the button, so it is easier to hit
-				anchors.fill: dismissBox
+				// A 40px target around the 32px button
+				anchors.fill: parent
 				anchors.margins: -4
 				hoverEnabled: true
 				onClicked: root.leave(0)

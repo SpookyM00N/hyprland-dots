@@ -36,7 +36,8 @@ Item {
 		return "";
 	}
 
-	readonly property int controlHeight: 34
+	readonly property int headerHeight: 28
+	readonly property int searchHeight: 40
 
 	implicitHeight: 462
 	height: implicitHeight
@@ -99,64 +100,58 @@ Item {
 
 	Column {
 		anchors.fill: parent
-		anchors.margins: 10
-		spacing: 8
+		anchors.margins: 8
+		spacing: 6
 
-		// Title, and the Clear button, styled like the notifications Clear all button
+		// Title, and the Clear all button, styled like the one in notifications
 		Item {
 			width: parent.width
-			height: panel.controlHeight
+			height: panel.headerHeight
 
 			Text {
 				id: title
 				anchors.left: parent.left
+				anchors.leftMargin: 4
 				anchors.verticalCenter: parent.verticalCenter
 				text: "Clipboard"
-				color: Theme.accent
+				color: Theme.text
 				font.family: Theme.font
-				font.pixelSize: Theme.fontSize + 5
-				font.bold: true
+				font.pixelSize: Theme.fontSize + 2
+				font.weight: Font.Medium
 			}
 
 			Text {
 				anchors.left: title.right
-				anchors.leftMargin: 10
+				anchors.leftMargin: 8
 				anchors.baseline: title.baseline
 				text: panel.matches.length + (panel.matches.length === 1 ? " item" : " items")
-				color: Theme.text
-				opacity: 0.6
+				color: Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize - 2
 			}
 
+			// M3 text button. Once armed it fills with the danger container.
 			Rectangle {
 				id: clearButton
 
-				// After the first press, the button asks "Sure?" until it is pressed again
+				// After the first press, the button asks to confirm until it is pressed again
 				property bool armed: false
 
 				anchors.right: parent.right
 				anchors.verticalCenter: parent.verticalCenter
-				width: armed ? clearLabel.implicitWidth + 24 : height
-				height: panel.controlHeight
-				radius: Theme.radius
-				color: Theme.capsule
-				border.color: (clearArea.containsMouse || armed) && enabled ? Theme.accent : Theme.capsule
-				border.width: 1
+				width: clearLabel.implicitWidth + 24
+				height: panel.headerHeight
+				radius: clearArea.pressed ? 8 : height / 2
+				color: armed ? Theme.translucent(Theme.dangerContainer) : "transparent"
 				enabled: history.entries.length > 0
-				opacity: enabled ? 1 : 0.4
-				scale: clearArea.pressed ? 0.95 : 1
+				opacity: enabled ? 1 : 0.38
 
-				Behavior on border.color {
-					ColorAnimation { duration: 120 }
+				Behavior on color {
+					ColorAnimation { duration: 150 }
 				}
 
-				Behavior on opacity {
+				Behavior on radius {
 					NumberAnimation { duration: 150 }
-				}
-
-				Behavior on scale {
-					NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
 				}
 
 				Timer {
@@ -165,15 +160,22 @@ Item {
 					onTriggered: clearButton.armed = false
 				}
 
+				// State layer
+				Rectangle {
+					anchors.fill: parent
+					radius: parent.radius
+					color: clearLabel.color
+					opacity: clearArea.pressed ? 0.1 : clearArea.containsMouse ? 0.08 : 0
+				}
+
 				Text {
 					id: clearLabel
 					anchors.centerIn: parent
-					text: clearButton.armed ? "Sure?" : "\udb83\udc62"
-					color: Theme.text
+					text: clearButton.armed ? "Confirm clear" : "Clear all"
+					color: clearButton.armed ? Theme.dangerContainerText : Theme.accent
 					font.family: Theme.font
-					font.pixelSize: clearButton.armed ? Theme.fontSize : 20
-					font.bold: true
-					renderType: Text.NativeRendering
+					font.pixelSize: Theme.fontSize
+					font.weight: Font.Medium
 				}
 
 				MouseArea {
@@ -196,25 +198,19 @@ Item {
 			}
 		}
 
-		// Search box
+		// M3 search bar
 		Rectangle {
 			width: parent.width
-			height: panel.controlHeight
-			radius: Theme.radius
-			color: Theme.capsule
-			border.width: 1
-			border.color: searchInput.activeFocus ? Theme.accent : Theme.capsule
-
-			Behavior on border.color {
-				ColorAnimation { duration: 120 }
-			}
+			height: panel.searchHeight
+			radius: height / 2
+			color: Theme.capsuleFill
 
 			Text {
 				anchors.left: parent.left
-				anchors.leftMargin: 12
+				anchors.leftMargin: 14
 				anchors.verticalCenter: parent.verticalCenter
 				text: "\ue68f"
-				color: Theme.accent
+				color: Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: 13
 			}
@@ -222,13 +218,13 @@ Item {
 			TextInput {
 				id: searchInput
 				anchors.fill: parent
-				anchors.leftMargin: 36
-				anchors.rightMargin: 34
+				anchors.leftMargin: 40
+				anchors.rightMargin: 40
 				verticalAlignment: TextInput.AlignVCenter
 				clip: true
 				color: Theme.text
 				selectionColor: Theme.accent
-				selectedTextColor: Theme.base
+				selectedTextColor: Theme.accentText
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
 
@@ -266,27 +262,36 @@ Item {
 					anchors.fill: parent
 					verticalAlignment: Text.AlignVCenter
 					visible: searchInput.text === ""
-					text: "Search"
-					color: Theme.text
-					opacity: 0.5
+					text: "Search clipboard"
+					color: Theme.textMuted
 					font: searchInput.font
 				}
 			}
 
 			// Empties the search box
 			MouseArea {
+				id: resetArea
 				anchors.right: parent.right
+				anchors.rightMargin: 6
 				anchors.verticalCenter: parent.verticalCenter
-				width: 34
-				height: parent.height
+				width: 28
+				height: 28
 				visible: searchInput.text !== ""
+				hoverEnabled: true
 				cursorShape: Qt.PointingHandCursor
 				onClicked: searchInput.text = ""
+
+				Rectangle {
+					anchors.fill: parent
+					radius: width / 2
+					color: Theme.text
+					opacity: resetArea.pressed ? 0.1 : resetArea.containsMouse ? 0.08 : 0
+				}
 
 				Text {
 					anchors.centerIn: parent
 					text: "\uF00D"
-					color: Theme.text
+					color: Theme.textMuted
 					font.family: Theme.font
 					font.pixelSize: 12
 				}
@@ -296,15 +301,15 @@ Item {
 		// The history, newest first, inside a section
 		PanelSection {
 			width: parent.width
-			height: parent.height - 2 * (panel.controlHeight + parent.spacing) - hint.height - parent.spacing
+			height: parent.height - panel.headerHeight - panel.searchHeight - hint.height - 3 * parent.spacing
 			fillsHeight: true
-			radius: Theme.radius + 4
+			radius: 20
 
 			ListView {
 				id: list
 				anchors.fill: parent
 				clip: true
-				spacing: 8
+				spacing: 2
 				boundsBehavior: Flickable.StopAtBounds
 				model: ScriptModel { values: panel.matches }
 
@@ -317,6 +322,8 @@ Item {
 					preview: modelData.preview
 					thumbDir: history.thumbDir
 					selected: ListView.isCurrentItem
+					first: index === 0
+					last: index === ListView.view.count - 1
 
 					onCopyRequested: panel.copyEntry(modelData)
 					onRemoveRequested: panel.removeEntry(modelData)
@@ -331,7 +338,7 @@ Item {
 				horizontalAlignment: Text.AlignHCenter
 				wrapMode: Text.Wrap
 				text: panel.emptyText
-				color: Theme.accent
+				color: Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
 			}
@@ -343,8 +350,7 @@ Item {
 			horizontalAlignment: Text.AlignHCenter
 			elide: Text.ElideRight
 			text: "↑↓ select  ·  Enter copy  ·  Shift+Del delete"
-			color: Theme.text
-			opacity: 0.5
+			color: Theme.textMuted
 			font.family: Theme.font
 			font.pixelSize: Theme.fontSize - 3
 		}

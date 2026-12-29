@@ -1,19 +1,16 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import ".."
 import "../Components"
 
-// The profile section: a large user icon on the left, at the top. The user and host
-// name are bold, with the distro and kernel below in a smaller, faded font. The text
-// is centred vertically against the icon. Drawn as its own rectangle, with no vertical
-// padding, so it sits tight around its content. Styled to match the other panel sections.
+// The profile section: a round avatar beside the user and host name, with the distro,
+// kernel and uptime below. An M3 filled card, styled to match the other panel sections.
 Rectangle {
 	id: profile
-	radius: Theme.radius + 4
+	radius: 20
 	color: Theme.mantleFill
-	border.width: 0.5
-	border.color: Theme.outlineVariant
 
 	// Sized to the content, with no space above or below it
 	implicitWidth: 380
@@ -68,49 +65,70 @@ Rectangle {
 		x: 10
 		y: 10
 		width: parent.width - 20
-		height: 52
+		height: Math.max(avatar.height, details.implicitHeight)
 		spacing: 12
 
 		// The picture from ~/Pictures/.profilepic, or a symbol if there is none
 		Rectangle {
 			id: avatar
-			width: 52
-			height: 52
-			radius: Theme.radius
-			color: Theme.accentContainer
+			anchors.verticalCenter: parent.verticalCenter
+			width: 40
+			height: 40
+			radius: width / 2
+			color: Theme.translucent(Theme.secondaryContainer)
 
 			Text {
 				anchors.centerIn: parent
 				visible: face.status !== Image.Ready
 				text: "\uF2BE"
-				color: Theme.accentContainerText
+				color: Theme.secondaryContainerText
 				font.family: Theme.font
-				font.pixelSize: 32
+				font.pixelSize: 24
 			}
 
+			// Hidden: it is drawn through the circular mask below
 			Image {
 				id: face
 				anchors.fill: parent
-				anchors.margins: 3
+				visible: false
 				source: "file://" + Quickshell.env("HOME") + "/Pictures/.profilepic"
-				sourceSize: Qt.size(96, 96)
+				sourceSize: Qt.size(112, 112)
 				fillMode: Image.PreserveAspectCrop
 				asynchronous: true
+			}
+
+			Rectangle {
+				id: faceMask
+				anchors.fill: parent
+				radius: width / 2
+				visible: false
+				layer.enabled: true
+			}
+
+			MultiEffect {
+				anchors.fill: parent
+				visible: face.status === Image.Ready
+				source: face
+				maskEnabled: true
+				maskSource: faceMask
+				maskThresholdMin: 0.5
+				maskSpreadAtMin: 1
 			}
 		}
 
 		Column {
+			id: details
 			width: profileRow.width - avatar.width - profileRow.spacing
 			anchors.verticalCenter: parent.verticalCenter
-			spacing: 4
+			spacing: 2
 
 			Text {
 				width: parent.width
 				text: profile.username + "@" + profile.hostname
 				color: Theme.text
 				font.family: Theme.font
-				font.pixelSize: Theme.fontSize + 3
-				font.bold: true
+				font.pixelSize: Theme.fontSize + 2
+				font.weight: Font.Medium
 				elide: Text.ElideRight
 				textFormat: Text.PlainText
 			}
@@ -121,6 +139,8 @@ Rectangle {
 				color: Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize - 2
+				wrapMode: Text.Wrap
+				maximumLineCount: 1
 				elide: Text.ElideRight
 				textFormat: Text.PlainText
 			}

@@ -17,8 +17,13 @@ Rectangle {
 
 	// ── Tunables ──────────────────────────────────────────────────────────
 	readonly property int duration: 5000   // ms on screen (paused while hovered)
-	readonly property int iconSize: 48
+	readonly property int iconSize: 32
 	readonly property int padding: 10
+
+	// ── Colours ───────────────────────────────────────────────────────────
+	readonly property bool critical: notification?.urgency === NotificationUrgency.Critical
+	readonly property color contentColor: critical ? Theme.dangerContainerText : Theme.text
+	readonly property color supportColor: critical ? Theme.dangerContainerText : Theme.textMuted
 
 	// ── State ─────────────────────────────────────────────────────────────
 	property bool leaving: false           // slide-out has started; ignore further triggers
@@ -79,40 +84,52 @@ Rectangle {
 	}
 
 	// ── Look ──────────────────────────────────────────────────────────────
-	implicitHeight: Math.max(content.implicitHeight, iconSize) + 2 * padding
+	implicitHeight: Math.max(content.implicitHeight, iconSize) + 2 * padding + 4
 	height: implicitHeight
 	radius: Theme.radius + 4
-	color: Theme.baseFill
-	border.color: Theme.capsule
-	border.width: 1
+	color: critical ? Theme.translucent(Theme.dangerContainer) : Theme.capsuleFill
 
 	transform: Translate { x: root.slideX }
 
 	// ── Small reusable pieces ─────────────────────────────────────────────
 	component CardText: Text {
-		color: Theme.text
+		color: root.contentColor
 		font.family: Theme.font
 		font.pixelSize: Theme.fontSize
 		textFormat: Text.PlainText
 	}
 
+	// M3 tonal button, matching the ones in the notifications panel
 	component ActionButton: Rectangle {
 		id: button
 		property alias text: label.text
 		signal clicked()
 
-		width: label.implicitWidth + 16
-		height: label.implicitHeight + 8
+		width: label.implicitWidth + 24
+		height: 26
 		radius: Theme.radius
-		color: Theme.surface
+		color: Theme.translucent(Theme.secondaryContainer)
+
+		// State layer
+		Rectangle {
+			anchors.fill: parent
+			radius: parent.radius
+			color: Theme.secondaryContainerText
+			opacity: buttonArea.pressed ? 0.1 : buttonArea.containsMouse ? 0.08 : 0
+		}
 
 		CardText {
 			id: label
 			anchors.centerIn: parent
+			color: Theme.secondaryContainerText
+			font.weight: Font.Medium
 		}
 
 		MouseArea {
+			id: buttonArea
 			anchors.fill: parent
+			hoverEnabled: true
+			cursorShape: Qt.PointingHandCursor
 			onClicked: button.clicked()
 		}
 	}
@@ -124,8 +141,9 @@ Rectangle {
 		property: "slideX"
 		from: root.slideDistance
 		to: 0
-		duration: 250
-		easing.type: Easing.OutCubic
+		duration: 300
+		easing.type: Easing.BezierSpline
+		easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1]
 	}
 
 	NumberAnimation {
@@ -134,7 +152,8 @@ Rectangle {
 		property: "slideX"
 		to: root.slideDistance
 		duration: 200
-		easing.type: Easing.InCubic
+		easing.type: Easing.BezierSpline
+		easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1]
 		onFinished: {
 			// Timed-out popups move on to the panel list; clicks and actions do not
 			if (root.timedOut) root.service.addExpired(root.notification, false);
@@ -150,7 +169,7 @@ Rectangle {
 		from: 1
 		to: 0
 		duration: root.duration
-		paused: hover.containsMouse || root.leaving
+		paused: cardHover.hovered || root.leaving
 		onFinished: root.expire()
 	}
 
@@ -176,11 +195,27 @@ Rectangle {
 	}
 
 	// ── Content ───────────────────────────────────────────────────────────
+	// Stays true while the pointer is over a button too, so the countdown stays paused
+	HoverHandler {
+		id: cardHover
+	}
+
+	// State layer
+	Rectangle {
+		anchors.fill: parent
+		radius: parent.radius
+		color: root.contentColor
+		opacity: hover.pressed ? 0.1 : cardHover.hovered ? 0.08 : 0
+
+		Behavior on opacity {
+			NumberAnimation { duration: 100 }
+		}
+	}
+
 	// Clicking the card activates it (default action) and dismisses it
 	MouseArea {
 		id: hover
 		anchors.fill: parent
-		hoverEnabled: true
 		acceptedButtons: Qt.LeftButton
 		onClicked: {
 			const action = root.defaultAction;
@@ -190,18 +225,33 @@ Rectangle {
 		}
 	}
 
-	// Left quarter: notification image or app icon
+	// Leading image or app icon
 	Item {
 		id: iconArea
 		x: root.padding
 		y: root.padding
-		width: root.width / 4 - root.padding
+		width: root.iconSize
 		height: root.iconSize
 
+		// Shown until there is an image
+		Rectangle {
+			anchors.fill: parent
+			radius: Theme.radius
+			visible: icon.status !== Image.Ready
+			color: Theme.translucent(Theme.secondaryContainer)
+
+			Text {
+				anchors.centerIn: parent
+				text: "\uF0F3"
+				color: Theme.secondaryContainerText
+				font.family: Theme.font
+				font.pixelSize: 15
+			}
+		}
+
 		Image {
-			anchors.horizontalCenter: parent.horizontalCenter
-			width: root.iconSize
-			height: root.iconSize
+			id: icon
+			anchors.fill: parent
 			sourceSize: Qt.size(root.iconSize, root.iconSize)
 			fillMode: Image.PreserveAspectFit
 			asynchronous: true
@@ -214,26 +264,29 @@ Rectangle {
 		}
 	}
 
-	// Right three quarters: text and action buttons
+	// App name, headline, body and action buttons
 	Column {
 		id: content
 		anchors.left: iconArea.right
 		anchors.right: parent.right
 		anchors.top: parent.top
+		anchors.leftMargin: root.padding
 		anchors.topMargin: root.padding
 		anchors.rightMargin: root.padding
-		spacing: 4
+		spacing: 2
 
 		CardText {
-			text: root.notification?.appName ?? ""
-			color: Theme.accent
+			width: parent.width
+			text: (root.critical ? "Urgent, " : "") + (root.notification?.appName ?? "")
+			color: root.supportColor
+			elide: Text.ElideRight
 			font.pixelSize: Theme.fontSize - 2
 		}
 
 		CardText {
 			width: parent.width
 			text: root.notification?.summary ?? ""
-			font.bold: true
+			font.weight: Font.Medium
 			wrapMode: Text.Wrap
 		}
 
@@ -241,11 +294,17 @@ Rectangle {
 			width: parent.width
 			visible: text !== ""
 			text: root.notification?.body ?? ""
+			color: root.supportColor
 			wrapMode: Text.Wrap
+			maximumLineCount: 3
+			elide: Text.ElideRight
 		}
 
-		Row {
+		Flow {
+			width: parent.width
 			spacing: 6
+			topPadding: 4
+			visible: root.buttonActions.length > 0
 
 			Repeater {
 				model: root.buttonActions
@@ -262,14 +321,14 @@ Rectangle {
 		}
 	}
 
-	// Progress line on the bottom edge, inset by the corner radius
+	// Linear progress indicator along the bottom edge, inset from the corners
 	Rectangle {
-		x: root.radius
+		x: root.padding
 		anchors.bottom: parent.bottom
-		anchors.bottomMargin: 1
-		height: 4
+		anchors.bottomMargin: 3
+		height: 3
 		radius: height / 2
-		width: (root.width - 2 * root.radius) * root.progress
-		color: Theme.accent
+		width: (root.width - 2 * root.padding) * root.progress
+		color: root.critical ? Theme.dangerContainerText : Theme.accent
 	}
 }

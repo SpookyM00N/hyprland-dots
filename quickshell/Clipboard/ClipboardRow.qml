@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import ".."
 
-// One clipboard entry: a type symbol or image thumbnail, its preview, and an x to delete it.
+// One clipboard entry, drawn as an M3 list item: a type symbol or image thumbnail, its preview, and an x to delete it.
 // Clicking the row copies it.
 Rectangle {
 	id: row
@@ -15,6 +15,10 @@ Rectangle {
 	// Draws the row as the one that Enter would copy
 	property bool selected: false
 
+	// Position in the list: the outer corners are large, joined corners small
+	property bool first: false
+	property bool last: false
+
 	signal copyRequested()
 	signal removeRequested()
 
@@ -22,16 +26,36 @@ Rectangle {
 	readonly property var image: preview.match(/^\[\[ binary data (.+?) (png|jpe?g|bmp|gif|webp) (\d+x\d+) \]\]$/)
 	readonly property bool isImage: image !== null
 	readonly property bool isLink: /^https?:\/\/\S+$/.test(preview.trim())
-	readonly property color foreground: selected ? Theme.base : Theme.text
+	readonly property color foreground: selected ? Theme.secondaryContainerText : Theme.text
 
 	// Set once the thumbnail has been written
 	property string thumbSource: ""
 
-	height: isImage ? 76 : 52
-	radius: Theme.radius
-	color: selected ? Theme.accent : Theme.capsule
-	border.width: 1
-	border.color: selected || rowArea.containsMouse || removeArea.containsMouse ? Theme.accent : Theme.capsule
+	height: isImage ? 64 : 44
+	topLeftRadius: first || selected ? 16 : 4
+	topRightRadius: topLeftRadius
+	bottomLeftRadius: last || selected ? 16 : 4
+	bottomRightRadius: bottomLeftRadius
+	color: selected ? Theme.translucent(Theme.secondaryContainer) : Theme.capsuleFill
+
+	Behavior on topLeftRadius {
+		NumberAnimation { duration: 150 }
+	}
+
+	Behavior on bottomLeftRadius {
+		NumberAnimation { duration: 150 }
+	}
+
+	// Hover and press state layer
+	Rectangle {
+		anchors.fill: parent
+		topLeftRadius: row.topLeftRadius
+		topRightRadius: row.topRightRadius
+		bottomLeftRadius: row.bottomLeftRadius
+		bottomRightRadius: row.bottomRightRadius
+		color: row.foreground
+		opacity: rowArea.pressed ? 0.1 : rowArea.containsMouse || removeArea.containsMouse ? 0.08 : 0
+	}
 
 	Component.onCompleted: {
 		if (isImage && thumbDir !== "" && /^\d+$/.test(entryId))
@@ -55,16 +79,26 @@ Rectangle {
 		anchors.left: parent.left
 		anchors.leftMargin: 10
 		anchors.verticalCenter: parent.verticalCenter
-		width: row.isImage ? 80 : 24
-		height: row.isImage ? 60 : 24
+		width: row.isImage ? 72 : 28
+		height: row.isImage ? 52 : 28
+
+		// Circle behind the type symbol
+		Rectangle {
+			anchors.centerIn: parent
+			width: 28
+			height: 28
+			radius: 14
+			visible: thumb.status !== Image.Ready
+			color: row.selected ? Theme.accent : Theme.translucent(Theme.secondaryContainer)
+		}
 
 		Text {
 			anchors.centerIn: parent
 			visible: thumb.status !== Image.Ready
 			text: row.isImage ? "\uf03e" : row.isLink ? "\uf0c1" : "\uf036"
-			color: row.selected ? Theme.base : Theme.accent
+			color: row.selected ? Theme.accentText : Theme.secondaryContainerText
 			font.family: Theme.font
-			font.pixelSize: 16
+			font.pixelSize: 13
 		}
 
 		Image {
@@ -116,15 +150,15 @@ Rectangle {
 
 		Rectangle {
 			anchors.fill: parent
-			radius: Theme.radius / 2
-			color: Theme.base
-			visible: removeArea.containsMouse
+			radius: width / 2
+			color: row.foreground
+			opacity: removeArea.pressed ? 0.1 : removeArea.containsMouse ? 0.08 : 0
 		}
 
 		Text {
 			anchors.centerIn: parent
 			text: "\uF00D"
-			color: removeArea.containsMouse ? Theme.accent : row.foreground
+			color: row.selected ? row.foreground : Theme.textMuted
 			font.family: Theme.font
 			font.pixelSize: 12
 			renderType: Text.NativeRendering

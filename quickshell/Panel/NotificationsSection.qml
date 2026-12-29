@@ -37,10 +37,10 @@ PanelSection {
 
 	// Space kept under each card and under each group. It collapses with the item, so
 	// removing something never makes the list jump.
-	readonly property int entryGap: 6
+	readonly property int entryGap: 2
 	readonly property int groupGap: 12
 
-	radius: Theme.radius + 4
+	radius: 20
 	fillsHeight: true
 
 	// Expands a collapsed group, or collapses an expanded one
@@ -128,12 +128,13 @@ PanelSection {
 	Text {
 		id: title
 		anchors.left: parent.left
+		anchors.leftMargin: 4
 		anchors.verticalCenter: clearAllButton.verticalCenter
 		text: "Notifications"
-		color: Theme.accent
+		color: Theme.text
 		font.family: Theme.font
-		font.pixelSize: Theme.fontSize + 3
-		font.bold: true
+		font.pixelSize: Theme.fontSize + 2
+		font.weight: Font.Medium
 	}
 
 	Text {
@@ -151,131 +152,126 @@ PanelSection {
 		id: clearAllButton
 		anchors.top: parent.top
 		anchors.right: parent.right
-		width: 34
-		height: 34
-		radius: Theme.radius
-		color: Theme.containerHighest
-		border.color: clearArea.containsMouse && clearAllButton.enabled ? Theme.outline : Theme.outlineVariant
-		border.width: 1
-		opacity: enabled ? 1 : 0.4
 		enabled: section.notifications.expired.length > 0 && !section.clearing
-		scale: clearArea.pressed ? 0.95 : 1
 
-		Behavior on border.color {
-			ColorAnimation { duration: 120 }
-		}
+		implicitWidth: clearAllButtonLabel.implicitWidth + 24
+		implicitHeight: 28
+		radius: clearAllButtonArea.pressed ? 8 : height / 2
+		color: "transparent"
+		opacity: enabled ? 1 : 0.38
 
-		Behavior on opacity {
+		Behavior on radius {
 			NumberAnimation { duration: 150 }
 		}
 
-		Behavior on scale {
-			NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+		Rectangle {
+			anchors.fill: parent
+			radius: parent.radius
+			color: Theme.accent
+			opacity: clearAllButtonArea.pressed ? 0.1 : clearAllButtonArea.containsMouse ? 0.08 : 0
+
+			Behavior on opacity {
+				NumberAnimation { duration: 100 }
+			}
 		}
 
 		Text {
-			id: clearIcon
+			id: clearAllButtonLabel
 			anchors.centerIn: parent
-			text: "\udb83\udc62"
-			color: Theme.textMuted
+			text: "Clear all"
+			color: Theme.accent
 			font.family: Theme.font
-			font.pixelSize: 20
-			font.bold: true
-			renderType: Text.NativeRendering
+			font.pixelSize: Theme.fontSize
+			font.weight: Font.Medium
+			textFormat: Text.PlainText
 		}
 
 		MouseArea {
-			id: clearArea
-			anchors.fill: clearAllButton
+			id: clearAllButtonArea
+			anchors.fill: parent
 			hoverEnabled: true
-			enabled: clearAllButton.enabled
+			cursorShape: Qt.PointingHandCursor
 			onClicked: section.clearAll()
 		}
 	}
 
-	// Mute row, at the bottom: label on the left, Material-style switch on the right
-	Item {
+	// Mute row: a list item with an M3 switch
+	Rectangle {
 		id: muteRow
 		anchors.left: parent.left
 		anchors.right: parent.right
 		anchors.bottom: parent.bottom
-		height: 44
+		height: 40
+		radius: 12
+		color: Theme.capsuleFill
+		readonly property bool on: section.notifications.silent
 
 		Rectangle {
 			anchors.fill: parent
-			radius: Theme.radius
-			color: Theme.container
-			border.width: 0.5
-			border.color: Theme.outlineVariant
+			radius: parent.radius
+			color: Theme.text
+			opacity: muteArea.pressed ? 0.1 : muteArea.containsMouse ? 0.08 : 0
+
+			Behavior on opacity {
+				NumberAnimation { duration: 100 }
+			}
 		}
 
 		Text {
 			id: muteIcon
 			anchors.left: parent.left
-			anchors.leftMargin: 14
+			anchors.leftMargin: 12
 			anchors.verticalCenter: parent.verticalCenter
-			width: 20
-			text: section.notifications.silent ? "\uF1F6" : "\uF0F3"
-			color: Theme.accent
+			width: 24
+			text: muteRow.on ? "\uF1F6" : "\uF0F3"
+			color: Theme.textMuted
 			font.family: Theme.font
 			font.pixelSize: 16
 		}
 
 		Text {
-			id: muteLabel
 			anchors.left: muteIcon.right
 			anchors.leftMargin: 10
 			anchors.verticalCenter: parent.verticalCenter
-			text: section.notifications.silent ? "Notifications muted" : "Mute notifications"
+			text: "Mute notifications"
 			color: Theme.text
 			font.family: Theme.font
 			font.pixelSize: Theme.fontSize
-			textFormat: Text.PlainText
 		}
 
-		// Track: filled with the accent colour when on, outlined when off
 		Rectangle {
 			id: muteTrack
 			anchors.right: parent.right
-			anchors.rightMargin: 14
+			anchors.rightMargin: 10
 			anchors.verticalCenter: parent.verticalCenter
-			width: 46
-			height: 26
-			radius: height / 2
-			color: section.notifications.silent ? Theme.accent : Theme.containerHighest
-			border.width: 2
-			border.color: section.notifications.silent ? Theme.accent : Theme.outline
+			width: 40
+			height: 24
+			radius: 12
+			color: muteRow.on ? Theme.accent : Theme.translucent(Theme.containerHighest)
+			border.width: muteRow.on ? 0 : 2
+			border.color: Theme.outline
 
-			Behavior on color {
-				ColorAnimation { duration: 150 }
-			}
+			Behavior on color { ColorAnimation { duration: 200 } }
 
-			// Thumb: slides to the right when on, and grows slightly
 			Rectangle {
-				id: muteThumb
 				anchors.verticalCenter: parent.verticalCenter
-				width: section.notifications.silent ? 22 : 16
+				width: muteArea.pressed ? 20 : muteRow.on ? 18 : 12
 				height: width
 				radius: width / 2
-				x: section.notifications.silent ? muteTrack.width - width - 5 : 5
-				color: section.notifications.silent ? Theme.accentText : Theme.textMuted
+				x: (muteRow.on ? 28 : 12) - width / 2
+				color: muteRow.on ? Theme.accentText : Theme.outline
 
-				Behavior on x {
-					NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-				}
-
-				Behavior on width {
-					NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-				}
-
-				Behavior on color {
-					ColorAnimation { duration: 150 }
-				}
+				Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+				Behavior on width { NumberAnimation { duration: 150 } }
+				Behavior on color { ColorAnimation { duration: 200 } }
 			}
 		}
 
 		MouseArea {
+			id: muteArea
 			anchors.fill: parent
+			hoverEnabled: true
+			cursorShape: Qt.PointingHandCursor
 			onClicked: section.notifications.silent = !section.notifications.silent
 		}
 	}
@@ -283,11 +279,11 @@ PanelSection {
 	ListView {
 		id: groupList
 		anchors.top: clearAllButton.bottom
-		anchors.topMargin: 10
+		anchors.topMargin: 6
 		anchors.left: parent.left
 		anchors.right: parent.right
 		anchors.bottom: muteRow.top
-		anchors.bottomMargin: 10
+		anchors.bottomMargin: 6
 		clip: true
 		model: groupModel
 
@@ -373,6 +369,9 @@ PanelSection {
 				NotificationEntry {
 					id: card
 					required property var modelData
+					required property int index
+					first: groupItem.bunched || index === 0
+					last: groupItem.bunched || index === groupItem.group.entries.length - 1
 					entry: modelData
 					notifications: section.notifications
 					width: section.listWidth
@@ -390,12 +389,12 @@ PanelSection {
 			Column {
 				id: groupColumn
 				width: groupItem.width
-				spacing: 6
+				spacing: 4
 				opacity: groupItem.collapse
 
 				Item {
 					width: groupColumn.width
-					height: 22
+					height: 24
 					opacity: section.clearing ? 0 : 1
 
 					Behavior on opacity {
@@ -405,17 +404,18 @@ PanelSection {
 					Text {
 						id: groupHeader
 						anchors.left: parent.left
+						anchors.leftMargin: 4
 						anchors.right: groupClear.left
 						anchors.rightMargin: 8
 						anchors.verticalCenter: parent.verticalCenter
 						readonly property int count: groupItem.group.entries.length
 						text: (groupItem.group.appName || "No App Name")
-							+ (count > 2 ? (groupItem.bunched ? "  ·  " + (count - 1) + " more  \uF078" : "  \uF077")
+							+ (count > 2 ? (groupItem.bunched ? "  " + (count - 1) + " more  \uF078" : "  \uF077")
 								: "")
-						color: Theme.accent
+						color: Theme.textMuted
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
-						font.bold: true
+						font.weight: Font.Medium
 						elide: Text.ElideRight
 						textFormat: Text.PlainText
 
@@ -429,21 +429,47 @@ PanelSection {
 					}
 
 					// Dismisses every notification from this app
-					Text {
+					Rectangle {
 						id: groupClear
 						anchors.right: parent.right
-						anchors.rightMargin: 6
 						anchors.verticalCenter: parent.verticalCenter
 						visible: groupItem.group.entries.length > 1
-						text: "Clear"
-						color: groupClearArea.containsMouse ? Theme.accent : Theme.textMuted
-						font.family: Theme.font
-						font.pixelSize: Theme.fontSize - 2
+
+						implicitWidth: groupClearLabel.implicitWidth + 24
+						implicitHeight: 26
+						radius: groupClearArea.pressed ? 8 : height / 2
+						color: "transparent"
+						opacity: enabled ? 1 : 0.38
+
+						Behavior on radius {
+							NumberAnimation { duration: 150 }
+						}
+
+						Rectangle {
+							anchors.fill: parent
+							radius: parent.radius
+							color: Theme.accent
+							opacity: groupClearArea.pressed ? 0.1 : groupClearArea.containsMouse ? 0.08 : 0
+
+							Behavior on opacity {
+								NumberAnimation { duration: 100 }
+							}
+						}
+
+						Text {
+							id: groupClearLabel
+							anchors.centerIn: parent
+							text: "Clear"
+							color: Theme.accent
+							font.family: Theme.font
+							font.pixelSize: Theme.fontSize
+							font.weight: Font.Medium
+							textFormat: Text.PlainText
+						}
 
 						MouseArea {
 							id: groupClearArea
 							anchors.fill: parent
-							anchors.margins: -4
 							hoverEnabled: true
 							cursorShape: Qt.PointingHandCursor
 							onClicked: groupItem.dismissGroup()
@@ -464,7 +490,7 @@ PanelSection {
 					Behavior on height {
 						NumberAnimation {
 							duration: 300
-							easing.type: Easing.OutCubic
+							easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
 						}
 					}
 
@@ -494,14 +520,13 @@ PanelSection {
 
 						Rectangle {
 							x: 12
-							y: 12
+							y: groupItem.cardHeight + 0
 							width: bunchView.width - 24
-							height: groupItem.cardHeight
-							radius: Theme.radius
-							color: Theme.container
-							border.width: 0.5
-							border.color: Theme.outlineVariant
-							opacity: section.clearing ? 0 : 0.4
+							height: 6
+							bottomLeftRadius: 6
+							bottomRightRadius: 6
+							color: Theme.capsuleFill
+							opacity: section.clearing ? 0 : 1
 
 							Behavior on opacity {
 								NumberAnimation { duration: 200 }
@@ -509,15 +534,14 @@ PanelSection {
 						}
 
 						Rectangle {
-							x: 6
-							y: 6
-							width: bunchView.width - 12
-							height: groupItem.cardHeight
-							radius: Theme.radius
-							color: Theme.container
-							border.width: 0.5
-							border.color: Theme.outlineVariant
-							opacity: section.clearing ? 0 : 0.7
+							x: 24
+							y: groupItem.cardHeight + 6
+							width: bunchView.width - 48
+							height: 6
+							bottomLeftRadius: 6
+							bottomRightRadius: 6
+							color: Theme.translucent(Theme.container)
+							opacity: section.clearing ? 0 : 1
 
 							Behavior on opacity {
 								NumberAnimation { duration: 200 }
@@ -563,7 +587,7 @@ PanelSection {
 	// appear on top of entries.
 	Column {
 		anchors.centerIn: groupList
-		spacing: 10
+		spacing: 8
 		opacity: groupList.count === 0 ? 1 : 0
 		visible: opacity > 0
 
@@ -571,13 +595,20 @@ PanelSection {
 			NumberAnimation { duration: 250 }
 		}
 
-		Text {
+		Rectangle {
 			anchors.horizontalCenter: parent.horizontalCenter
-			text: section.notifications.silent ? "\uF1F6" : "\uF0F3"
-			color: Theme.accent
-			opacity: 0.4
-			font.family: Theme.font
-			font.pixelSize: 56
+			width: 64
+			height: 64
+			radius: 32
+			color: Theme.translucent(Theme.secondaryContainer)
+
+			Text {
+				anchors.centerIn: parent
+				text: section.notifications.silent ? "\uF1F6" : "\uF0F3"
+				color: Theme.secondaryContainerText
+				font.family: Theme.font
+				font.pixelSize: 28
+			}
 		}
 
 		Text {
@@ -585,7 +616,7 @@ PanelSection {
 			text: "No notifications"
 			color: Theme.textMuted
 			font.family: Theme.font
-			font.pixelSize: Theme.fontSize
+			font.pixelSize: Theme.fontSize + 2
 		}
 	}
 }

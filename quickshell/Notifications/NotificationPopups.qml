@@ -71,14 +71,15 @@ PanelWindow {
 	Column {
 		id: column
 		width: popups.cardWidth
-		spacing: 8
+		spacing: 6
 
 		// Remaining cards glide up when one leaves instead of jumping
 		move: Transition {
 			NumberAnimation {
 				properties: "y"
-				duration: 150
-				easing.type: Easing.OutCubic
+				duration: 200
+				easing.type: Easing.BezierSpline
+				easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
 			}
 		}
 
