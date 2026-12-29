@@ -12,6 +12,7 @@ import "Logout"
 import "Clipboard"
 import "Components"
 import "Launcher"
+import "Wallpaper"
 
 ShellRoot {
 	Bar {
@@ -75,4 +76,6 @@ ShellRoot {
 	}
 
 	LauncherPanel {}
+
+	WallpaperSelector {}
 }

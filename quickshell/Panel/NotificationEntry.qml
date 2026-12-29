@@ -159,9 +159,9 @@ Item {
 		height: implicitHeight
 		opacity: (1 - root.slide) * root.appear
 		radius: Theme.radius
-		color: Theme.base
+		color: Theme.container
 		border.width: 1
-		border.color: root.critical ? "#e64553" : cardHover.hovered ? Theme.accent : Theme.capsule
+		border.color: root.critical ? Theme.danger : cardHover.hovered ? Theme.outline : Theme.outlineVariant
 
 		Behavior on border.color {
 			ColorAnimation { duration: 120 }
@@ -237,7 +237,7 @@ Item {
 				width: textColumn.width
 				visible: text !== ""
 				text: root.entry.body
-				color: Theme.text
+				color: Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize
 				wrapMode: Text.Wrap
@@ -248,7 +248,7 @@ Item {
 
 			Text {
 				text: (root.critical ? "Urgent  ·  " : "") + root.age(root.entry.timestamp)
-				color: root.critical ? "#e64553" : Theme.accent
+				color: root.critical ? Theme.danger : Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize - 2
 			}
@@ -268,7 +268,7 @@ Item {
 						width: actionLabel.implicitWidth + 16
 						height: actionLabel.implicitHeight + 8
 						radius: Theme.radius
-						color: Theme.capsule
+						color: Theme.secondaryContainer
 						opacity: enabled ? 1 : 0.4
 
 						// Actions only work while the live notification is still open
@@ -282,7 +282,7 @@ Item {
 						Rectangle {
 							anchors.fill: parent
 							radius: parent.radius
-							color: Theme.accent
+							color: Theme.secondaryContainerText
 							opacity: actionArea.pressed ? 0.25 : (actionArea.containsMouse ? 0.12 : 0)
 
 							Behavior on opacity {
@@ -295,7 +295,7 @@ Item {
 							x: (actionBox.width - width) / 2
 							y: (actionBox.height - height) / 2
 							text: actionBox.modelData.text
-							color: Theme.text
+							color: Theme.secondaryContainerText
 							font.family: Theme.font
 							font.pixelSize: Theme.fontSize
 							textFormat: Text.PlainText
@@ -322,7 +322,7 @@ Item {
 			width: 22
 			height: 22
 			radius: Theme.radius / 2
-			color: dismissArea.containsMouse ? Theme.accent : Theme.capsule
+			color: dismissArea.containsMouse ? Theme.accentContainer : Theme.containerHighest
 
 			Behavior on color {
 				ColorAnimation { duration: 120 }
@@ -332,7 +332,7 @@ Item {
 				x: (dismissBox.width - width) / 2
 				y: (dismissBox.height - height) / 2
 				text: "\udb84\udf98"
-				color: dismissArea.containsMouse ? Theme.base : Theme.accent
+				color: dismissArea.containsMouse ? Theme.accentContainerText : Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: 12
 				font.bold: true

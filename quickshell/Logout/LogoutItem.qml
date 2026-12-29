@@ -9,12 +9,17 @@ Rectangle {
 	property string label
 	property string hotkey
 	property bool focused: false
+	property bool armed: false // waiting for the second press; only changes the colours
+
+	// Material roles: what is drawn on the focused item, normal or waiting to be confirmed
+	readonly property color onFill: armed ? Theme.dangerContainerText : Theme.accentText
 
 	signal hovered()
 	signal activated()
 
 	radius: 28
-	color: focused ? Theme.accent : Theme.capsuleFill
+	color: armed && focused ? Theme.dangerContainer
+		: focused ? Theme.accent : Theme.translucent(Theme.containerHighest)
 	scale: area.pressed ? 0.97 : 1
 
 	Behavior on width {
@@ -36,8 +41,8 @@ Rectangle {
 		anchors.bottom: parent.bottom
 		anchors.bottomMargin: 14
 		text: item.hotkey
-		color: item.focused ? Theme.base : Theme.text
-		opacity: 0.6
+		color: item.focused ? item.onFill : Theme.textMuted
+		opacity: item.focused ? 0.7 : 1
 		font.family: Theme.font
 		font.pixelSize: Theme.fontSize - 2
 	}
@@ -51,7 +56,7 @@ Rectangle {
 			width: parent.width
 			horizontalAlignment: Text.AlignHCenter
 			text: item.icon
-			color: item.focused ? Theme.base : Theme.accent
+			color: item.focused ? item.onFill : Theme.textMuted
 			font.family: Theme.font
 			font.pixelSize: item.focused ? 44 : 30
 			renderType: Text.QtRendering
@@ -62,7 +67,7 @@ Rectangle {
 			visible: item.focused
 			horizontalAlignment: Text.AlignHCenter
 			text: item.label
-			color: Theme.base
+			color: item.onFill
 			font.family: Theme.font
 			font.pixelSize: Theme.fontSize
 			elide: Text.ElideRight

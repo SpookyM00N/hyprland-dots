@@ -40,7 +40,7 @@ PanelWindow {
 	// Material 3 shape used by the bar, and the hover fill
 	readonly property int barRadius: 8
 	readonly property int cornerRadius: 6
-	readonly property color hoverLayer: Theme.capsule
+	readonly property color hoverLayer: Qt.alpha(Theme.text, 0.08)
 
 	Rectangle {
 		anchors.fill: parent
@@ -149,7 +149,7 @@ PanelWindow {
 					width: modelData.focused ? 42 : 24
 					height: 22
 					radius: bar.cornerRadius
-					color: modelData.focused ? Theme.accent : workspaceHover.hovered ? bar.hoverLayer : Theme.base
+					color: modelData.focused ? Theme.accent : workspaceHover.hovered ? Theme.containerHighest : Theme.container
 
 					Behavior on color {
 						ColorAnimation { duration: 150 }
@@ -164,7 +164,7 @@ PanelWindow {
 					Text {
 						anchors.centerIn: parent
 						text: modelData.id
-						color: modelData.focused ? Theme.base : Theme.text
+						color: modelData.focused ? Theme.accentText : Theme.textMuted
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
 						font.weight: Font.Medium
@@ -216,7 +216,7 @@ PanelWindow {
 							when: modelData.activated
 							PropertyChanges {
 								target: bg
-								color: Theme.accent
+								color: Theme.accentContainer
 							}
 						}
 
@@ -362,14 +362,14 @@ PanelWindow {
 
 					Text {
 						text: "\uF063" + bar.formatRate(netSpeed.downBps)
-						color: "#99ffdd"
+						color: Theme.netDown
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
 					}
 
 					Text {
 						text: "\uF062" + bar.formatRate(netSpeed.upBps)
-						color: "#ffcc66"
+						color: Theme.netUp
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize
 					}
@@ -402,7 +402,7 @@ PanelWindow {
 					Capsule {
 						id: audioCapsule
 						height: Theme.barHeight - 20
-						color: Theme.accent
+						color: Theme.secondaryContainer
 						radius: bar.cornerRadius
 
 						Row {
@@ -416,7 +416,7 @@ PanelWindow {
 								Text {
 									id: sinkText
 									text: (audio.sinkMuted ? "\udb81\udd81" : "\udb81\udd7e") + Math.round(audio.sinkVolume * 100)
-									color: Theme.base
+									color: Theme.secondaryContainerText
 									font.family: Theme.font
 									font.pixelSize: Theme.fontSize
 								}
@@ -444,7 +444,7 @@ PanelWindow {
 								Text {
 									id: sourceText
 									text: (audio.sourceMuted ? "\udb80\udf6d" : "\udb80\udf6c") + Math.round(audio.sourceVolume * 100)
-									color: Theme.base
+									color: Theme.secondaryContainerText
 									font.family: Theme.font
 									font.pixelSize: Theme.fontSize
 								}
@@ -486,7 +486,7 @@ PanelWindow {
 				Text {
 					id: clipWidget
 					text: "\uF0EA"
-					color: Theme.text
+					color: Theme.textMuted
 					font.family: Theme.font
 					font.pixelSize: Theme.symbolSize
 					renderType: Text.NativeRendering
@@ -524,7 +524,7 @@ PanelWindow {
 				Text {
 					id: notifWidget
 					text: bar.notifications?.silent ? "\uF1F6" : "\uF0F3"
-					color: Theme.text
+					color: Theme.textMuted
 					opacity: bar.notifications?.silent ? 0.6 : 1
 					font.family: Theme.font
 					font.pixelSize: Theme.symbolSize
@@ -539,7 +539,7 @@ PanelWindow {
 					width: 8
 					height: 8
 					radius: width / 2
-					color: "red"
+					color: Theme.danger
 				}
 
 				MouseArea {
@@ -565,9 +565,9 @@ PanelWindow {
 		width: Theme.barHeight
 		radius: bar.barRadius
 		// Resting colour is unchanged; it only reacts to the pointer
-		color: logoutArea.pressed ? Qt.darker("#e64553", 1.18)
-			: logoutArea.containsMouse ? Qt.lighter("#e64553", 1.1)
-			: "#e64553"
+		color: logoutArea.pressed ? Qt.darker(Theme.dangerContainer, 1.18)
+			: logoutArea.containsMouse ? Qt.lighter(Theme.dangerContainer, 1.1)
+			: Theme.dangerContainer
 
 		Behavior on color {
 			ColorAnimation { duration: 100 }
@@ -587,7 +587,7 @@ PanelWindow {
 			// The icon sinks by 1px while held down
 			anchors.verticalCenterOffset: logoutArea.pressed && logoutArea.containsMouse ? 1 : 0
 			text: "\u23fb"
-			color: "#ffffff"
+			color: Theme.dangerContainerText
 			font.family: Theme.font
 			font.pixelSize: 18
 			renderType: Text.NativeRendering

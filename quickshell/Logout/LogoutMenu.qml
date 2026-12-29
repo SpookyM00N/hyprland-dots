@@ -267,7 +267,7 @@ PanelWindow {
 		height: menu.panelHeight
 		radius: Theme.radius * 6
 		color: Theme.baseFill
-		border.color: Theme.capsule
+		border.color: Theme.outlineVariant
 		border.width: 0.5
 
 		// Keeps clicks from reaching the overlay, and scrolls the focus
@@ -298,6 +298,7 @@ PanelWindow {
 						width: menu.widthFor(distance)
 						height: menu.carouselHeight
 						focused: distance === 0
+						armed: menu.armedIndex === index
 						icon: modelData.icon
 						hotkey: modelData.key
 						label: menu.armedIndex === index ? menu.confirmText(modelData.label) : modelData.label
@@ -319,8 +320,8 @@ PanelWindow {
 		width: warningText.implicitWidth + 32
 		height: warningText.implicitHeight + 20
 		radius: Theme.radius + 4
-		color: Theme.base
-		border.color: Theme.accent
+		color: Theme.dangerContainer
+		border.color: Theme.danger
 		border.width: 1
 
 		Text {
@@ -328,7 +329,7 @@ PanelWindow {
 			anchors.centerIn: parent
 			horizontalAlignment: Text.AlignHCenter
 			text: activity.warnings.join("\n")
-			color: Theme.accent
+			color: Theme.dangerContainerText
 			font.family: Theme.font
 			font.pixelSize: Theme.fontSize
 			textFormat: Text.PlainText

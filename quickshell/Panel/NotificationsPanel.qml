@@ -38,11 +38,11 @@ Item {
 		onTriggered: Quickshell.execDetached(["hyprshot", "-zm", "region"])
 	}
 
-	// The sections, inset by 10px from the shape's edges. They keep their full height while the
+	// The sections, inset by 12px from the shape's edges. They keep their full height while the
 	// shape unrolls, so they don't squash.
 	ColumnLayout {
 		anchors.fill: parent
-		anchors.margins: 10
+		anchors.margins: 12
 		spacing: 8
 
 		ProfileSection {

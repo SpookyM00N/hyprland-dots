@@ -269,7 +269,7 @@ PanelWindow {
 			anchors.leftMargin: 18
 			anchors.verticalCenter: parent.verticalCenter
 			text: osd.glyph
-			color: Theme.accent
+			color: osd.muted && osd.kind === "volume" ? Theme.textMuted : Theme.accent
 			font.family: osd.symbolFont
 			font.pixelSize: 26
 			renderType: Text.QtRendering
@@ -303,7 +303,7 @@ PanelWindow {
 			anchors.verticalCenter: parent.verticalCenter
 			height: 8
 			radius: height / 2
-			color: Theme.capsule
+			color: Theme.containerHighest
 
 			Item {
 				width: levelTrack.width * Math.max(0, Math.min(1, osd.level))
@@ -314,11 +314,10 @@ PanelWindow {
 					width: levelTrack.width
 					height: levelTrack.height
 					radius: height / 2
-					color: Theme.accent
-					opacity: osd.muted ? 0.35 : 1
+					color: osd.muted ? Theme.outline : Theme.accent
 
-					Behavior on opacity {
-						NumberAnimation { duration: 150 }
+					Behavior on color {
+						ColorAnimation { duration: 150 }
 					}
 				}
 			}

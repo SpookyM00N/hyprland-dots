@@ -120,7 +120,7 @@ PanelSection {
 				width: button.faceWidth
 				height: button.faceHeight
 				radius: Theme.radius
-				color: button.checked ? Theme.accent : Theme.capsuleFill
+				color: button.checked ? Theme.accent : Theme.translucent(Theme.secondaryContainer)
 				scale: area.pressed ? 0.96 : 1
 
 				Behavior on color {
@@ -135,7 +135,7 @@ PanelSection {
 				Rectangle {
 					anchors.fill: parent
 					radius: parent.radius
-					color: Theme.accent
+					color: button.checked ? Theme.accentText : Theme.secondaryContainerText
 					opacity: area.pressed ? 0.16 : (area.containsMouse ? 0.08 : 0)
 
 					Behavior on opacity {
@@ -148,7 +148,7 @@ PanelSection {
 					anchors.centerIn: parent
 					visible: !button.extended
 					text: button.shownIcon
-					color: button.checked ? Theme.base : Theme.accent
+					color: button.checked ? Theme.accentText : Theme.secondaryContainerText
 					font.family: Theme.font
 					font.pixelSize: 28
 					renderType: Text.QtRendering
@@ -175,7 +175,7 @@ PanelSection {
 						Text {
 							anchors.centerIn: parent
 							text: button.shownIcon
-							color: button.checked ? Theme.base : Theme.accent
+							color: button.checked ? Theme.accentText : Theme.secondaryContainerText
 							font.family: Theme.font
 							font.pixelSize: 24
 							renderType: Text.QtRendering
@@ -189,7 +189,7 @@ PanelSection {
 					Text {
 						anchors.verticalCenter: parent.verticalCenter
 						text: button.label
-						color: button.checked ? Theme.base : Theme.accent
+						color: button.checked ? Theme.accentText : Theme.secondaryContainerText
 						font.family: Theme.font
 						font.pixelSize: 18
 						font.weight: Font.Medium
@@ -268,7 +268,7 @@ PanelSection {
 		anchors.rightMargin: tools.shadowPad
 		anchors.verticalCenter: brightnessSlider.verticalCenter
 		text: Math.round(brightnessSlider.value * 100) + "%"
-		color: Theme.text
+		color: Theme.textMuted
 		font.family: Theme.font
 		font.pixelSize: Theme.fontSize
 	}
@@ -340,7 +340,7 @@ PanelSection {
 			width: Math.max(0, brightnessSlider.width - x)
 			height: brightnessSlider.trackHeight
 			visible: width > 0
-			color: Theme.capsule
+			color: Theme.secondaryContainer
 			topLeftRadius: brightnessSlider.innerRadius
 			bottomLeftRadius: brightnessSlider.innerRadius
 			topRightRadius: brightnessSlider.outerRadius
@@ -354,7 +354,7 @@ PanelSection {
 				width: 4
 				height: 4
 				radius: 2
-				color: Theme.text
+				color: Theme.accent
 			}
 		}
 
@@ -365,7 +365,7 @@ PanelSection {
 			width: brightnessSlider.handleWidth
 			height: brightnessSlider.handleHeight
 			radius: width / 2
-			color: Theme.text
+			color: Theme.accent
 		}
 
 		MouseArea {

@@ -142,8 +142,7 @@ PanelSection {
 		anchors.baseline: title.baseline
 		visible: section.notifications.expired.length > 0
 		text: section.notifications.expired.length
-		color: Theme.text
-		opacity: 0.6
+		color: Theme.textMuted
 		font.family: Theme.font
 		font.pixelSize: Theme.fontSize
 	}
@@ -155,8 +154,8 @@ PanelSection {
 		width: 34
 		height: 34
 		radius: Theme.radius
-		color: Theme.capsule
-		border.color: clearArea.containsMouse && clearAllButton.enabled ? Theme.accent : Theme.capsule
+		color: Theme.containerHighest
+		border.color: clearArea.containsMouse && clearAllButton.enabled ? Theme.outline : Theme.outlineVariant
 		border.width: 1
 		opacity: enabled ? 1 : 0.4
 		enabled: section.notifications.expired.length > 0 && !section.clearing
@@ -178,7 +177,7 @@ PanelSection {
 			id: clearIcon
 			anchors.centerIn: parent
 			text: "\udb83\udc62"
-			color: Theme.text
+			color: Theme.textMuted
 			font.family: Theme.font
 			font.pixelSize: 20
 			font.bold: true
@@ -205,9 +204,9 @@ PanelSection {
 		Rectangle {
 			anchors.fill: parent
 			radius: Theme.radius
-			color: Theme.base
+			color: Theme.container
 			border.width: 0.5
-			border.color: Theme.capsule
+			border.color: Theme.outlineVariant
 		}
 
 		Text {
@@ -243,9 +242,9 @@ PanelSection {
 			width: 46
 			height: 26
 			radius: height / 2
-			color: section.notifications.silent ? Theme.accent : Theme.capsule
+			color: section.notifications.silent ? Theme.accent : Theme.containerHighest
 			border.width: 2
-			border.color: Theme.accent
+			border.color: section.notifications.silent ? Theme.accent : Theme.outline
 
 			Behavior on color {
 				ColorAnimation { duration: 150 }
@@ -259,7 +258,7 @@ PanelSection {
 				height: width
 				radius: width / 2
 				x: section.notifications.silent ? muteTrack.width - width - 5 : 5
-				color: section.notifications.silent ? Theme.base : Theme.accent
+				color: section.notifications.silent ? Theme.accentText : Theme.textMuted
 
 				Behavior on x {
 					NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
@@ -437,8 +436,7 @@ PanelSection {
 						anchors.verticalCenter: parent.verticalCenter
 						visible: groupItem.group.entries.length > 1
 						text: "Clear"
-						color: Theme.text
-						opacity: groupClearArea.containsMouse ? 1 : 0.6
+						color: groupClearArea.containsMouse ? Theme.accent : Theme.textMuted
 						font.family: Theme.font
 						font.pixelSize: Theme.fontSize - 2
 
@@ -500,9 +498,9 @@ PanelSection {
 							width: bunchView.width - 24
 							height: groupItem.cardHeight
 							radius: Theme.radius
-							color: Theme.base
+							color: Theme.container
 							border.width: 0.5
-							border.color: Theme.accent
+							border.color: Theme.outlineVariant
 							opacity: section.clearing ? 0 : 0.4
 
 							Behavior on opacity {
@@ -516,9 +514,9 @@ PanelSection {
 							width: bunchView.width - 12
 							height: groupItem.cardHeight
 							radius: Theme.radius
-							color: Theme.base
+							color: Theme.container
 							border.width: 0.5
-							border.color: Theme.accent
+							border.color: Theme.outlineVariant
 							opacity: section.clearing ? 0 : 0.7
 
 							Behavior on opacity {
@@ -585,8 +583,7 @@ PanelSection {
 		Text {
 			anchors.horizontalCenter: parent.horizontalCenter
 			text: "No notifications"
-			color: Theme.text
-			opacity: 0.6
+			color: Theme.textMuted
 			font.family: Theme.font
 			font.pixelSize: Theme.fontSize
 		}

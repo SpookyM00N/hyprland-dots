@@ -13,7 +13,7 @@ Rectangle {
 	radius: Theme.radius + 4
 	color: Theme.mantleFill
 	border.width: 0.5
-	border.color: Theme.capsule
+	border.color: Theme.outlineVariant
 
 	// Sized to the content, with no space above or below it
 	implicitWidth: 380
@@ -77,13 +77,13 @@ Rectangle {
 			width: 52
 			height: 52
 			radius: Theme.radius
-			color: Theme.capsule
+			color: Theme.accentContainer
 
 			Text {
 				anchors.centerIn: parent
 				visible: face.status !== Image.Ready
 				text: "\uF2BE"
-				color: Theme.accent
+				color: Theme.accentContainerText
 				font.family: Theme.font
 				font.pixelSize: 32
 			}
@@ -118,8 +118,7 @@ Rectangle {
 			Text {
 				width: parent.width
 				text: [profile.distro, profile.kernel, profile.uptime].filter(part => part !== "").join("  ·  ")
-				color: Theme.text
-				opacity: 0.6
+				color: Theme.textMuted
 				font.family: Theme.font
 				font.pixelSize: Theme.fontSize - 2
 				elide: Text.ElideRight
