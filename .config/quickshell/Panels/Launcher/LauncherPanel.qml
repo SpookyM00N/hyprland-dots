@@ -189,6 +189,20 @@ PanelWindow {
 		Qt.callLater(() => search.forceActiveFocus());
 	}
 
+	// Quickshell may still be scanning the desktop entries right after it starts or reloads,
+	// so the list read then is empty. Rebuild it when the scan finishes, or when apps are
+	// installed or removed. This also works while the launcher is already open.
+	Connections {
+		target: DesktopEntries
+
+		function onApplicationsChanged() {
+			panel.searchIndex = panel.buildIndex();
+		}
+	}
+
+	// Reads the entries once at startup, so they are usually ready before the first open
+	Component.onCompleted: searchIndex = buildIndex()
+
 	Behavior on progress {
 		NumberAnimation {
 			duration: panel.open ? panel.openDuration : panel.closeDuration
@@ -556,7 +570,8 @@ PanelWindow {
 				horizontalAlignment: Text.AlignHCenter
 				elide: Text.ElideRight
 				textFormat: Text.PlainText
-				text: "No apps match “" + search.text.trim() + "”"
+				text: search.text.trim() === "" ? "No apps found"
+					: "No apps match “" + search.text.trim() + "”"
 				color: Qt.alpha(Theme.text, 0.6)
 				font.family: Theme.font
 				font.pixelSize: panel.px(14)

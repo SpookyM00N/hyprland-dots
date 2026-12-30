@@ -276,7 +276,7 @@ configure_system() {
 deploy_dotfiles() {
     local sources=() item qs_dir="$HOME/.config/quickshell"
     log "Deploying dotfiles..."
-    for item in .config .local .themes Pictures .bashrc; do
+    for item in .config .local Pictures .bashrc .bash_profile; do
         if [[ -e "$SCRIPT_DIR/$item" ]]; then sources+=("$item"); else warn "$item not found in repo; skipping."; fi
     done
 
