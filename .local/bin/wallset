@@ -32,7 +32,7 @@ apply_wallpaper() {
         --transition-type "$TYPE"
 
     # 2. Wallpaper based color schemes with matugen
-    matugen image $full_path --source-color-index 0 -m dark -t "scheme-vibrant" --lightness-dark 0.055 #-m dark --prefer "saturation" -t "scheme-vibrant" -r "triangle"
+    matugen image "$full_path" --source-color-index 0 -m dark -t "scheme-vibrant" --lightness-dark 0.036 #-m dark --prefer "saturation" -t "scheme-vibrant" -r "triangle"
 
     # 3. Create blurred copy for Waybar/Lockscreen (720p)
     magick "$full_path" -thumbnail 1280x720^ -gravity center -extent 1280x720 -blur 0x12 -strip "$BLUR_PATH"
@@ -89,6 +89,11 @@ case "$1" in
         apply_wallpaper "$SELECTION"
         ;;
 
+    -a|--apply)
+        # Apply one file by name, used by the Quickshell selector
+        apply_wallpaper "$2"
+        ;;
+
     -n|--next)
         get_wallpapers
         IDX=$(get_current_index)
@@ -104,7 +109,7 @@ case "$1" in
         ;;
 
     *)
-        echo "Usage: $0 {-s|-n|-p}"
+        echo "Usage: $0 {-s|-a FILE|-n|-p}"
         exit 1
         ;;
 esac
