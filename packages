@@ -1,0 +1,42 @@
+# Package lists read by install.sh. One or more names per line; # starts a comment.
+# Keep the [section] names as they are.
+
+[prerequisites]
+base-devel git rsync
+
+[base]
+# Fonts
+ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols-common
+ttf-nerd-fonts-symbols-mono ttf-noto-nerd noto-fonts-cjk noto-fonts-emoji
+ttf-cascadia-code-nerd cantarell-fonts
+
+# Desktop / Hyprland ecosystem
+hyprland quickshell qt6-wayland
+fastfetch pavucontrol-qt libnotify hyprsunset hypridle hyprlock
+playerctl hyprshot hyprpicker awww imagemagick wl-clipboard cliphist
+matugen satty btop polkit-gnome network-manager-applet
+xdg-desktop-portal-gtk xdg-desktop-portal-hyprland archlinux-xdg-menu
+
+# Audio and network (pactl comes from libpulse)
+pipewire pipewire-pulse wireplumber libpulse networkmanager
+
+# Shell / CLI
+github-cli bash-completion starship
+
+# Theming
+qt6ct-kde adw-gtk-theme nwg-look bibata-cursor-theme darkly-git python-pywalfox
+
+# Apps
+kitty dolphin firefox ark
+
+[backlight]
+# Added when the machine has a backlight (laptop panel)
+brightnessctl
+
+[external-monitor]
+# Added when there is no backlight (external monitors, DDC/CI)
+ddcutil i2c-tools
+
+[remove]
+# Replaced by Quickshell; removed after the dotfiles are deployed
+waybar swaync swayosd wlogout rofi rofi-wayland dunst mako
