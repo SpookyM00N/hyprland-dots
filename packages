@@ -27,7 +27,7 @@ github-cli bash-completion starship
 qt6ct-kde adw-gtk-theme nwg-look bibata-cursor-theme darkly-git python-pywalfox
 
 # Apps
-kitty dolphin firefox ark
+kitty dolphin firefox ark neovim
 
 [backlight]
 # Added when the machine has a backlight (laptop panel)
@@ -39,4 +39,4 @@ ddcutil i2c-tools
 
 [remove]
 # Replaced by Quickshell; removed after the dotfiles are deployed
-waybar swaync swayosd wlogout rofi rofi-wayland dunst mako wofi
+waybar swaync swayosd wlogout rofi rofi-wayland dunst mako wofi nano vim 
