@@ -39,4 +39,4 @@ ddcutil i2c-tools
 
 [remove]
 # Replaced by Quickshell; removed after the dotfiles are deployed
-waybar swaync swayosd wlogout rofi rofi-wayland dunst mako
+waybar swaync swayosd wlogout rofi rofi-wayland dunst mako wofi
