@@ -294,6 +294,10 @@ deploy_dotfiles() {
         run find "$HOME/.local/bin" -maxdepth 1 -type f ! -perm -u+x -exec chmod u+x '{}' +
     fi
 
+    # .bash_profile keeps its history here; touch leaves an existing file's contents alone
+    run mkdir -p "$HOME/.local/state/bash"
+    run touch "$HOME/.local/state/bash/history"
+
     if (( DRY_RUN )); then return 0; fi
     find "$BACKUP_DIR" -depth -type d -empty -delete 2>/dev/null || true
     if [[ -d "$BACKUP_DIR" ]]; then echo "Replaced files were backed up to: $BACKUP_DIR"; fi

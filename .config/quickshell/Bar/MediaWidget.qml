@@ -34,7 +34,7 @@ method = raw
 raw_target = /dev/stdout
 data_format = ascii
 ascii_max_range = 100
-channels = mono
+channels = stereo
 EOF`]
 		stdout: SplitParser {
 			onRead: line => media.levels = line.split(";").slice(0, media.barCount).map(Number)
