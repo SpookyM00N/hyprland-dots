@@ -284,6 +284,11 @@ PanelWindow {
 				}
 			}
 		}
+
+		// Media controls (no capsule)
+		MediaWidget {
+			Layout.alignment: Qt.AlignVCenter
+		}
 	}
 
 	// Centre: clock

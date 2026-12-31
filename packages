@@ -18,7 +18,7 @@ matugen satty btop polkit-gnome network-manager-applet
 xdg-desktop-portal-gtk xdg-desktop-portal-hyprland archlinux-xdg-menu
 
 # Audio and network (pactl comes from libpulse)
-pipewire pipewire-pulse wireplumber libpulse networkmanager
+pipewire pipewire-pulse wireplumber libpulse networkmanager cava
 
 # Shell / CLI
 github-cli bash-completion starship
