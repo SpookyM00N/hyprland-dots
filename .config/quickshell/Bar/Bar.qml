@@ -122,6 +122,29 @@ PanelWindow {
 		return num + units[i] + "/s";
 	}
 
+	// Icon for a taskbar window. Steam games need extra steps: Proton windows are
+	// "steam_app_<id>" while the icon is "steam_icon_<id>".
+	function appIcon(appId, title) {
+		// Reading the list makes the binding update once desktop entries have loaded
+		const apps = DesktopEntries.applications.values;
+		const steam = appId.match(/^steam_app_(\d+)$/);
+
+		let names;
+		if (steam) {
+			names = ["steam_icon_" + steam[1], "steam"];
+		} else {
+			// Native games: their class rarely matches, so also try the window title
+			const game = apps.find(e => e.name === title && e.icon.startsWith("steam_icon_"));
+			names = [appId, DesktopEntries.heuristicLookup(appId)?.icon, game?.icon, appId.toLowerCase()];
+		}
+
+		for (const name of names) {
+			const path = name ? Quickshell.iconPath(name, true) : "";
+			if (path !== "") return path;
+		}
+		return Quickshell.iconPath("application-x-executable");
+	}
+
 	// Readable name for an audio device, or "None" when there is none
 	function deviceName(node) {
 		if (!node) return "None";
@@ -236,7 +259,7 @@ PanelWindow {
 						asynchronous: true
 						sourceSize: Qt.size(20 * 2, 20 * 2)
 						fillMode: Image.PreserveAspectFit
-						source: Quickshell.iconPath(modelData.appId, "application-x-executable")
+						source: bar.appIcon(modelData.appId, modelData.title)
 					}
 
 					TooltipArea {

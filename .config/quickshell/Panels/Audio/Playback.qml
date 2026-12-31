@@ -29,6 +29,24 @@ Item {
 			|| node.name || "Unknown app";
 	}
 
+	// What the stream is playing (often the tab or track title). Some apps only report a
+	// generic name; if such an app has several streams, they are numbered instead.
+	function streamTitle(node) {
+		const title = (node.properties["media.name"] || "").trim();
+		const app = appName(node);
+		const generic = ["playback", "audiostream", "audio stream", "playback stream", app.toLowerCase()];
+		if (title && !generic.includes(title.toLowerCase())) return title;
+
+		const same = streams.filter(n => appName(n) === app);
+		return same.length > 1 ? "Stream " + (same.indexOf(node) + 1) : "";
+	}
+
+	// "App · title", or just the app name when there is nothing to add
+	function streamLabel(node) {
+		const title = streamTitle(node);
+		return title ? appName(node) + " · " + title : appName(node);
+	}
+
 	// The app's icon, or "" when none is found
 	function appIcon(node) {
 		const props = node.properties;
@@ -178,7 +196,7 @@ Item {
 
 				Text {
 					width: parent.width
-					text: playback.appName(row.modelData)
+					text: playback.streamLabel(row.modelData)
 					color: Theme.text
 					font.family: Theme.font
 					font.pixelSize: Theme.fontSize
