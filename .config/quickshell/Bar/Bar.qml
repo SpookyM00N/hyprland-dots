@@ -380,12 +380,14 @@ PanelWindow {
 			spacing: 16
 
 			RowLayout {
+				anchors.verticalCenter: parent.verticalCenter
 				spacing: 14
 
 				Row {
 					Layout.alignment: Qt.AlignVCenter
 					spacing: 2
 					visible: netSpeed.iface !== ""
+					Layout.bottomMargin: 2 // lifts the text 1px, level with the audio pill's text
 
 					Text {
 						text: "\uF063" + bar.formatRate(netSpeed.downBps)
@@ -404,6 +406,7 @@ PanelWindow {
 
 				Text {
 					Layout.alignment: Qt.AlignVCenter
+					Layout.bottomMargin: 2
 					visible: netSpeed.iface === ""
 					text: "\udb82\udd2e"
 					color: Theme.text
@@ -496,7 +499,7 @@ PanelWindow {
 			}
 			// Clipboard button: opens the clipboard panel
 			Item {
-				Layout.alignment: Qt.AlignVCenter
+				anchors.verticalCenter: parent.verticalCenter
 				implicitWidth: clipWidget.implicitWidth
 				implicitHeight: clipWidget.implicitHeight
 
@@ -534,7 +537,7 @@ PanelWindow {
 			// Notifications button: bell, bell-slash when muted, with a dot when
 			// notifications are waiting in the panel
 			Item {
-				Layout.alignment: Qt.AlignVCenter
+				anchors.verticalCenter: parent.verticalCenter
 				implicitWidth: notifWidget.implicitWidth
 				implicitHeight: notifWidget.implicitHeight
 
