@@ -15,7 +15,7 @@ Rectangle {
 	implicitWidth: row.implicitWidth + padding * 2
 	implicitHeight: Theme.capsuleHeight
 	radius: 8
-	color: Theme.capsuleFill
+	color: Qt.alpha(Theme.secondaryContainer, 0.4)
 
 	Row {
 		id: row
